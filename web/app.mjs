@@ -5,7 +5,7 @@ import { count, show, coins } from './money.mjs'
 import { setPages, svg, fileName, longDate } from './sheet.mjs'
 import { toPdf } from './pdf.mjs'
 import { openFont } from './sfnt.mjs'
-import { give } from './give.mjs'
+import { give, forComputer } from './give.mjs'
 
 const $ = (id) => document.getElementById(id), LANG = navigator.language?.startsWith('en') ? navigator.language : 'en-US', LETTER = /-(US|CA|MX|PH|CO|CL)$/.test(navigator.language ?? '')
 function el(tag, set = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(set)) if (v === undefined || v === null || v === false) continue; else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v === true ? '' : v); e.append(...kids.filter((k) => k || k === 0)); return e }
@@ -34,7 +34,7 @@ function drawBook() {
   $('show').textContent = document.body.classList.contains('open') ? W.back : W.book
   if (!$('stubs')) $('book').append(
     el('p', { id: 'owed' }), el('div', { className: 'new' }, button(W.make.invoice, () => start('invoice'), { className: 'main' }), button(W.kinds.estimate, () => start('estimate'), { ariaLabel: W.make.estimate }), button(W.kinds.receipt, () => start('receipt'), { ariaLabel: W.make.receipt })),
-    el('input', { id: 'find', type: 'search', placeholder: W.find, ariaLabel: W.find, oninput: (e) => { find = e.target.value; drawBook() } }), el('ol', { id: 'stubs' }), button(W.keep.title, openKeep, { id: 'safe', className: 'link' }))
+    el('input', { id: 'find', type: 'search', placeholder: W.find, ariaLabel: W.find, oninput: (e) => { find = e.target.value; drawBook() } }), el('ol', { id: 'stubs' }), button(W.keep.title, openKeep, { id: 'safe', className: 'link' }), forComputer ? el('a', { id: 'get', className: 'link', href: 'https://alithm.dev/apps/#invoice', textContent: W.get }) : '')
   $('owed').textContent = docs.length ? (owe.length ? W.owed(owe) : W.even) : W.empty; $('find').hidden = docs.length < 6 && !find; $('safe').hidden = !docs.length
   $('stubs').replaceChildren(...hits.map((d) => {
     const st = B.state(d, now), c = count(d), left = d.kind === 'invoice' && d.status === 'sent' ? c.due : c.total, note = st === 'late' ? W.lateBy(days(d.due, now)) : st === 'sent' && d.kind === 'invoice' && d.due ? W.dueIn(days(now, d.due)) : d.kind === 'receipt' ? W.kinds.receipt : st === 'paid' ? W.states.paid : (d.kind === 'estimate' ? W.kinds.estimate + ', ' : '') + (st === 'sent' && d.kind === 'estimate' ? W.states.sent.toLowerCase() : d.kind === 'estimate' ? W.states.draft.toLowerCase() : W.states[st])
