@@ -19,7 +19,7 @@ export function nextNo(docs, kind) {
 /** A new sheet. Your own details, tax and payment lines come from the newest one. */
 export function fresh(docs, kind, set = {}, date = today()) {
   const old = [...docs].sort((a, b) => b.made - a.made)[0], keep = old ? { from: old.from, taxName: old.taxName, taxRate: old.taxRate, currency: old.currency, pay: old.pay, note: old.note, color: old.color, logo: old.logo, paper: old.paper } : {}
-  return { id: newId(), made: Date.now() + last / 1000, kind, no: nextNo(docs, kind), date, due: later(date, 30), from: '', to: '', items: [line()], discount: '', taxName: 'Tax', taxRate: '', extraName: 'Shipping', extra: '', paid: '', status: 'draft', paidOn: '', note: '', pay: '', paper: 'letter', currency: 'USD', color: '#27318b', logo: null, ...keep, ...set }
+  return { id: newId(), made: Date.now() + last / 1000, edited: 0, kind, no: nextNo(docs, kind), date, due: later(date, 30), from: '', to: '', items: [line()], discount: '', taxName: 'Tax', taxRate: '', extraName: 'Shipping', extra: '', paid: '', status: 'draft', paidOn: '', note: '', pay: '', paper: 'letter', currency: 'USD', color: '#27318b', logo: null, ...keep, ...set }
 }
 export const again = (docs, doc, kind = doc.kind) => ({ ...structuredClone(doc), id: newId(), made: Date.now() + last / 1000, kind, no: nextNo(docs, kind), date: today(), due: later(today(), 30), status: 'draft', paid: '', paidOn: '' })
 export const state = (doc, now = today()) => (doc.status === 'paid' || doc.kind === 'receipt' ? 'paid' : doc.kind === 'estimate' ? doc.status : doc.status === 'sent' && doc.due && doc.due < now ? 'late' : doc.status)
@@ -36,12 +36,16 @@ export function clean(d) {
   if (!d || typeof d !== 'object') return null
   const f = fresh([], KINDS.includes(d.kind) ? d.kind : 'invoice', {}, '2000-01-01')
   for (const k of ['no', 'from', 'to', 'discount', 'taxName', 'taxRate', 'extraName', 'extra', 'paid', 'note', 'pay']) f[k] = text(d[k])
-  Object.assign(f, { id: /^[a-z0-9]{4,40}$/.test(d.id) ? d.id : f.id, made: Number.isFinite(d.made) ? d.made : 0, date: iso(d.date), due: iso(d.due), paidOn: iso(d.paidOn), paper: d.paper === 'a4' ? 'a4' : 'letter', status: STATES.includes(d.status) ? d.status : 'draft', currency: /^[A-Z]{3}$/.test(d.currency) ? d.currency : 'USD', color: /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : f.color, logo: typeof d.logo === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.logo) && d.logo.length < 700000 ? d.logo : null })
+  Object.assign(f, { id: /^[a-z0-9]{4,40}$/.test(d.id) ? d.id : f.id, made: Number.isFinite(d.made) ? d.made : 0, edited: Number.isFinite(d.edited) ? d.edited : 0, date: iso(d.date), due: iso(d.due), paidOn: iso(d.paidOn), paper: d.paper === 'a4' ? 'a4' : 'letter', status: STATES.includes(d.status) ? d.status : 'draft', currency: /^[A-Z]{3}$/.test(d.currency) ? d.currency : 'USD', color: /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : f.color, logo: typeof d.logo === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.logo) && d.logo.length < 700000 ? d.logo : null })
   f.items = (Array.isArray(d.items) ? d.items : []).slice(0, 500).filter((i) => i && typeof i === 'object').map((i) => ({ text: text(i.text), qty: text(i.qty, 40), price: text(i.price, 40), tax: i.tax !== false })); if (!f.items.length) f.items = [line()]
   return f
 }
-/** Puts a saved book into this one. The same sheet is not taken twice; when both changed, both stay. */
-export function merge(docs, more) { const have = new Map(docs.map((d) => [d.id, JSON.stringify(d)])), out = [...docs]; for (const m of more.map(clean).filter(Boolean)) { const h = have.get(m.id); if (h === JSON.stringify(m)) continue; if (h) m.id = newId(); have.set(m.id, JSON.stringify(m)); out.push(m) } return out }
+/** Puts a saved book into this one. When a sheet is in both, the one that was written on last stays. */
+export function merge(docs, more) {
+  const all = new Map(docs.map((d) => [d.id, d])), taken = new Map()
+  for (const m of more.map(clean).filter(Boolean)) { const have = all.get(m.id); if (have && have.edited >= m.edited) continue; all.set(m.id, m); taken.set(m.id, m) }
+  return { docs: [...all.values()], taken: [...taken.values()] }
+}
 
 const cell = (v) => { let s = String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?[\d.]+$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s } // a name that starts with = must not run in a spreadsheet
 export function csv(docs, sign, places) {

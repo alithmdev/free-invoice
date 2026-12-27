@@ -19,13 +19,13 @@ const money = (v, d = doc) => show(v, d.currency, LANG), days = (a, b) => Math.r
 
 // ---- keeping
 const isNew = (d) => !docs.some((x) => x.id === d.id)
-function changed(now = false) { if (isNew(doc)) docs.push(doc); dirty = true; clearTimeout(timer); if (now) keep(); else timer = setTimeout(keep, 300); drawBook(); drawActs() }
+function changed(now = false) { if (isNew(doc)) docs.push(doc); doc.edited = Date.now(); dirty = true; clearTimeout(timer); if (now) keep(); else timer = setTimeout(keep, 300); drawBook(); drawActs() }
 async function keep() {
   clearTimeout(timer); if (!dirty || !doc) return; dirty = false; const d = doc
   try { await db.put(d); tell?.postMessage(d.id); if (stored === true) { stored = 'asked'; navigator.storage?.persist?.().catch(() => {}) } } catch (e) { dirty = true; say(e?.name === 'QuotaExceededError' ? W.full : W.noStore, { bad: true }) }
 }
 addEventListener('pagehide', keep); document.addEventListener('visibilitychange', () => { if (document.hidden) keep() })
-tell?.addEventListener('message', async (e) => { if (dirty) return; docs = (await db.all()).map((d) => d); const mine = docs.find((d) => d.id === doc?.id); if (mine && e.data === mine.id) { doc = mine; drawPad(); say(W.other) } drawBook() })
+tell?.addEventListener('message', async (e) => { if (dirty) return; docs = await db.all(); const at = docs.findIndex((d) => d.id === doc?.id); if (at >= 0 && docs[at].edited > doc.edited) { doc = docs[at]; drawPad(); say(W.other) } else if (at >= 0) docs[at] = doc; drawBook() })
 
 // ---- the book on the left
 function drawBook() {
@@ -61,7 +61,7 @@ function turn(s) {
   if (old && forward && !matchMedia('(prefers-reduced-motion: reduce)').matches) { old.inert = true; old.classList.add('gone'); old.querySelectorAll('textarea,input').forEach((e, i) => { e.value = $('pad').querySelectorAll('.paper textarea,.paper input')[i]?.value ?? '' }); $('pad').querySelector('.stack').append(old); const end = () => old.remove(); old.addEventListener('animationend', end); setTimeout(end, 900) }
 }
 function copy(kind) { const d = B.again(docs, doc, kind); if (kind === 'receipt') Object.assign(d, { status: 'paid', paidOn: doc.paidOn || d.date }); keep(); doc = d; changed(true); openDoc(d) }
-async function removeDoc() { const d = doc; clearTimeout(timer); dirty = false; docs = docs.filter((x) => x.id !== d.id); await db.drop(d.id).catch(() => {}); tell?.postMessage(d.id); const next = [...docs].sort((a, b) => b.made - a.made)[0]; if (next) openDoc(next); else start('invoice'); say(W.removed(d.no), { act: [W.undo, () => { keep(); docs.push(d); doc = d; dirty = true; openDoc(d); dirty = true; keep() }] }) }
+function removeDoc() { const d = doc; clearTimeout(timer); dirty = false; docs = docs.filter((x) => x.id !== d.id); db.drop(d.id).then(() => tell?.postMessage(d.id)).catch(() => {}); const next = [...docs].sort((a, b) => b.made - a.made)[0]; if (next) openDoc(next); else start('invoice'); say(W.removed(d.no), { act: [W.undo, () => { keep(); docs.push(d); doc = d; dirty = true; openDoc(d); dirty = true; keep() }] }) }
 
 // ---- the sheet
 const area = (key, label, set = {}) => el('textarea', { id: key, value: doc[key], placeholder: label, ariaLabel: label, rows: 1, oninput: (e) => { doc[key] = e.target.value; grow(e.target); changed() }, ...set })
@@ -142,7 +142,7 @@ async function openKeep() {
   v.showModal()
 }
 async function takeBook(file) {
-  try { const j = JSON.parse(await file.text()); if (j?.app !== 'free-invoice' || !Array.isArray(j.docs)) throw 0; const before = docs.length, all = B.merge(docs, j.docs); if (all.length > before) await db.put(...all.slice(before)); docs = all; $('keep').close(); tell?.postMessage(''); drawBook(); say(W.keep.opened(all.length - before)); if (isNew(doc) && docs.length) openDoc([...docs].sort((a, b) => b.made - a.made)[0]) } catch (e) { if ($('keep').open) $('keep').close(); say(e?.name === 'QuotaExceededError' ? W.full : W.keep.bad, { bad: true }) }
+  try { const j = JSON.parse(await file.text()); if (j?.app !== 'free-invoice' || !Array.isArray(j.docs)) throw 0; await keep(); const all = B.merge(docs, j.docs); if (all.taken.length) await db.put(...all.taken); docs = all.docs; $('keep').close(); tell?.postMessage(''); drawBook(); const open = docs.find((d) => d.id === doc.id) ?? [...docs].sort((a, b) => b.made - a.made)[0]; if (open && open !== doc) openDoc(open); say(W.keep.opened(all.taken.length)) } catch (e) { if ($('keep').open) $('keep').close(); say(e?.name === 'QuotaExceededError' ? W.full : W.keep.bad, { bad: true }) }
 }
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', (e) => { if (e.target === d) d.close() })
 addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (!document.querySelector('dialog[open]')) openView() } })

@@ -9,7 +9,7 @@ export function read(text, places, sign = '.') {
   const minus = s.startsWith('-'); s = s.replace(/-/g, '')
   const dot = s.lastIndexOf('.'), comma = s.lastIndexOf(','), many = (c) => s.split(c).length > 2
   let at = Math.max(dot, comma)
-  if (dot < 0 || comma < 0) { const c = dot >= 0 ? '.' : ','; if (at >= 0 && (many(c) || (c !== sign && /^\d{1,3}[.,]\d{3}$/.test(s)))) at = -1 } // 1,234 is a thousand where the comma groups
+  if (dot < 0 || comma < 0) { const c = dot >= 0 ? '.' : ','; if (at >= 0 && (many(c) || ((c !== sign || !places) && /^\d{1,3}[.,]\d{3}$/.test(s)))) at = -1 } // 1,234 is a thousand where the comma groups
   const whole = (at < 0 ? s : s.slice(0, at)).replace(/[.,]/g, '') || '0', rest = at < 0 ? '' : s.slice(at + 1)
   const more = (rest + '0'.repeat(places + 1)).slice(0, places + 1), n = BigInt(whole + more), v = Number((n + 5n) / 10n)
   return Number.isSafeInteger(v) ? (minus ? -v : v) : null

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (2026-12-28)
+
+- Opening an older copy of your book no longer adds changed invoices a second time. The version you wrote on last stays.
+- A price like 1.500 in a currency without cents, such as yen, is read as fifteen hundred.
+- With the app open in two windows, the list always shows your last change.
+
 ## 0.1.0 (2026-12-28)
 
 First release.
