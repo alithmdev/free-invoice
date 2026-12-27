@@ -1,0 +1,16 @@
+// Opens the saved PDFs with another program (pdf.js) and prints one: EDGE=<edge.mjs> SHOTS=<folder with one.pdf, logo.pdf, book.json> PDFJS=<folder of pdf.js> node checks/pdf.mjs
+import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'
+import { serve } from '../serve.mjs'
+const { edge, sleep } = await import(pathToFileURL(process.env.EDGE)), S = process.env.SHOTS, pdfjs = await import(pathToFileURL(path.join(process.env.PDFJS, 'pdf.min.mjs')))
+const ok = (name, yes, more = '') => { console.log((yes ? 'ok   ' : 'FAIL ') + name + (yes ? '' : ' ' + more)); if (!yes) process.exitCode = 1 }
+pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(path.join(process.env.PDFJS, 'pdf.worker.min.mjs')).href
+const text = async (f) => { const d = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(f)), verbosity: 0 }).promise; let t = ''; for (let i = 1; i <= d.numPages; i++) t += (await (await d.getPage(i)).getTextContent()).items.map((x) => x.str).join(' ') + '\n'; return { t: t.replace(/\s+/g, ' '), n: d.numPages, info: (await d.getMetadata()).info } }
+const a = await text(path.join(S, 'one.pdf')), l = await text(path.join(S, 'logo.pdf')); for (const w of ['Invoice', 'INV-0001', 'Pine Row Gardens', 'Willow Cafe', 'Hedge trimming, front and back', '$45.00', '$230.90', 'Still to pay', '$180.90', 'December']) ok('text can be read: ' + w, a.t.includes(w), a.t); ok('letters of other languages', l.t.includes('Łukasz Żółć'), l.t); ok('title', a.info.Title === 'Invoice INV-0001', JSON.stringify(a.info))
+const server = await serve(0), at = 'http://localhost:' + server.address().port + '/', b = await edge([])
+try {
+  const p = await b.page(1100, 1400, { awake: true }); await p.open(at); await p.until(`document.body.classList.contains('ready')`)
+  await p.js(`(async()=>{window.print=()=>{window.printed=true};const db=await import('./db.mjs');const j=${fs.readFileSync(path.join(S, 'book.json'), 'utf8')};const d=j.docs[0];d.items=Array.from({length:60},(_,i)=>({...d.items[0],text:'Work in the garden, day '+(i+1)}));await db.put(d)})()`); await p.open(at); await p.until(`document.querySelector('.stub')`); await p.js(`window.print=()=>{window.printed=true};document.querySelector('#see').click()`); await p.until(`document.querySelectorAll('#view svg').length>1`)
+  const n = await p.js(`document.querySelectorAll('#view svg').length`); await p.shot(S + '/long.jpg'); await p.js(`[...document.querySelectorAll('#view button')].find(b=>b.textContent==='Print').click()`); await p.until('window.printed')
+  const { data } = await p.send('Page.printToPDF', { preferCSSPageSize: false, paperWidth: 8.5, paperHeight: 11, printBackground: true, marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0 }); fs.writeFileSync(path.join(S, 'print.pdf'), Buffer.from(data, 'base64')); const pr = await text(path.join(S, 'print.pdf')); ok('prints as many pages as shown, nothing else', pr.n === n && !pr.t.includes('See the PDF') && pr.t.includes('day 60'), pr.n + ' of ' + n)
+  ok('no errors', !b.errors.length, b.errors.join('|'))
+} catch (e) { ok('ran to the end', false, e.message + b.errors.join('|')) } finally { b.close(); server.close(); server.closeAllConnections() }

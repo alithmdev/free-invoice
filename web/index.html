@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Free Invoice: write invoices, estimates and receipts, save them as PDF</title>
+<meta name="description" content="Write an invoice, save it as a PDF, and see who still owes you. Estimates and receipts too. No account, no watermark, and your book stays on your device.">
+<meta name="theme-color" content="#1d2350">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar"><a class="name" href="./">Free Invoice</a><button id="show" type="button" aria-expanded="false" aria-controls="book"></button><div id="acts"></div></header>
+<aside id="book"></aside>
+<main id="desk"><h1 class="quiet">Free Invoice</h1><div id="pad"></div></main>
+<dialog id="view"></dialog>
+<dialog id="keep"></dialog>
+<div id="said" role="status" aria-live="polite"></div>
+<div id="print" aria-hidden="true"></div>
+<input id="file" type="file" hidden>
+<noscript>This app needs JavaScript. It runs on your own device.</noscript>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>
