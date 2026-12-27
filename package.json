@@ -1,6 +1,6 @@
 {
   "name": "free-invoice",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "Write invoices, estimates and receipts, save them as PDF, and see who still owes you.",
   "license": "MIT",

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Free Invoice",
+  "version": "0.2.0",
+  "identifier": "dev.alithm.invoice",
+  "build": {
+    "frontendDist": "web"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "dmg",
+      "deb",
+      "rpm"
+    ],
+    "publisher": "Alithm",
+    "homepage": "https://alithm.dev/invoice/",
+    "copyright": "Alithm, MIT license",
+    "category": "Finance",
+    "shortDescription": "Write invoices, save them as PDF",
+    "longDescription": "Write invoices, estimates and receipts, save them as PDF, and see who still owes you. No account, no watermark, nothing is uploaded, works without internet.",
+    "resources": {
+      "../LICENSE": "LICENSE.txt",
+      "../web/fonts/licenses/": "font-licenses/"
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "13.3",
+      "signingIdentity": "-"
+    }
+  }
+}

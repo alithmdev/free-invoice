@@ -1,0 +1,10 @@
+{
+  "identifier": "main",
+  "description": "The page gets no rights of its own but printing. It can call save_file, and that opens the save window of the computer.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:webview:allow-print"
+  ]
+}

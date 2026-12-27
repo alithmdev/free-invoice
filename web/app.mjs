@@ -5,6 +5,7 @@ import { count, show, coins } from './money.mjs'
 import { setPages, svg, fileName, longDate } from './sheet.mjs'
 import { toPdf } from './pdf.mjs'
 import { openFont } from './sfnt.mjs'
+import { give } from './give.mjs'
 
 const $ = (id) => document.getElementById(id), LANG = navigator.language?.startsWith('en') ? navigator.language : 'en-US', LETTER = /-(US|CA|MX|PH|CO|CL)$/.test(navigator.language ?? '')
 function el(tag, set = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(set)) if (v === undefined || v === null || v === false) continue; else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v === true ? '' : v); e.append(...kids.filter((k) => k || k === 0)); return e }
@@ -125,12 +126,11 @@ async function make() {
   let s = setPages(doc, fonts, { lang: LANG, logo }); for (let i = 0; s.want.length && i < 4; i++) { await Promise.all(s.want.map(font)); s = setPages(doc, fonts, { lang: LANG, logo }) }
   return { s, bytes: await toPdf(s, fonts, { title: `${W.kinds[doc.kind]} ${doc.no}`, author: doc.from.trim().split('\n')[0] }) }
 }
-const give = (blob, name) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000) }
 async function openView() {
   await keep(); let r; try { r = await make() } catch (e) { console.error(e); return say(W.failed, { bad: true }) }
   const name = fileName(doc) + '.pdf', file = new File([r.bytes], name, { type: 'application/pdf' }), v = $('view'), can = navigator.canShare?.({ files: [file] }), drawn = () => r.s.pages.map((_, i) => el('div', { className: 'page', innerHTML: svg(r.s, i, W.page(doc.no, i + 1, r.s.pages.length)) }))
   const mark = doc.kind !== 'receipt' && doc.status === 'draft' ? button(W.sent, (e) => { turn('sent'); e.target.replaceWith(el('span', { className: 'ok', textContent: W.marked })) }) : null
-  v.replaceChildren(el('div', { className: 'row' }, button(W.save, () => { give(file, name); say(W.saved(name)) }, { className: 'main', id: 'save' }), can && button(W.share, () => navigator.share({ files: [file], title: name }).catch(() => {})), button(W.print, () => { $('print').replaceChildren(...drawn()); $('print').className = doc.paper; print() }), mark, button(W.close, () => v.close(), { className: 'end' })), r.s.lost.length ? el('p', { className: 'oops', role: 'alert', textContent: W.lost(r.s.lost.slice(0, 12)) }) : '', el('div', { className: 'pages', tabIndex: 0 }, ...drawn()))
+  v.replaceChildren(el('div', { className: 'row' }, button(W.save, async () => { try { const got = await give(file, name); if (got) say(W.saved(got)) } catch (e) { console.error(e); say(W.failed, { bad: true }) } }, { className: 'main', id: 'save' }), can && button(W.share, () => navigator.share({ files: [file], title: name }).catch(() => {})), button(W.print, () => { $('print').replaceChildren(...drawn()); $('print').className = doc.paper; print() }), mark, button(W.close, () => v.close(), { className: 'end' })), r.s.lost.length ? el('p', { className: 'oops', role: 'alert', textContent: W.lost(r.s.lost.slice(0, 12)) }) : '', el('div', { className: 'pages', tabIndex: 0 }, ...drawn()))
   v.showModal(); $('save').focus()
 }
 
@@ -138,7 +138,7 @@ async function openView() {
 async function openKeep() {
   const last = await db.get('copy').catch(() => null), v = $('keep')
   v.replaceChildren(el('h2', { textContent: W.keep.title }), el('p', { textContent: W.keep.why }), el('p', { className: 'last', textContent: last ? W.keep.last(longDate(last, LANG)) : W.keep.never }),
-    el('div', { className: 'row' }, button(W.keep.save, async () => { await keep(); give(new Blob([JSON.stringify({ app: 'free-invoice', made: B.today(), docs })], { type: 'application/json' }), `Free Invoice book ${B.today()}.json`); await db.set('copy', B.today()).catch(() => {}); v.close() }, { className: 'main' }), button(W.keep.open, () => pick('.json,application/json', takeBook)), button(W.keep.csv, () => { give(new Blob([B.csv(docs, '.', coins)], { type: 'text/csv' }), `Invoices ${B.today()}.csv`); v.close() }), button(W.close, () => v.close(), { className: 'end' })))
+    el('div', { className: 'row' }, button(W.keep.save, async () => { await keep(); const got = await give(new Blob([JSON.stringify({ app: 'free-invoice', made: B.today(), docs })], { type: 'application/json' }), `Free Invoice book ${B.today()}.json`); if (!got) return; await db.set('copy', B.today()).catch(() => {}); v.close() }, { className: 'main' }), button(W.keep.open, () => pick('.json,application/json', takeBook)), button(W.keep.csv, async () => { const got = await give(new Blob([B.csv(docs, '.', coins)], { type: 'text/csv' }), `Invoices ${B.today()}.csv`); if (got) v.close() }), button(W.close, () => v.close(), { className: 'end' })))
   v.showModal()
 }
 async function takeBook(file) {
