@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (2026-12-28)
+
+- An installed app for Windows, Mac and Linux, next to the one in the browser. It works without internet from the first start.
+- In the installed app the computer asks where the PDF or a copy of your book should go.
+- What you write is kept on the computer, like before.
+
 ## 0.1.1 (2026-12-28)
 
 - Opening an older copy of your book no longer adds changed invoices a second time. The version you wrote on last stays.

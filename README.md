@@ -2,7 +2,7 @@
 
 Write an invoice, save it as a PDF, and see at a glance who still owes you. Estimates and receipts too.
 
-**[Open the app](https://alithmdev.github.io/free-invoice/)**. It runs in the browser on a computer or a phone. No account, no watermark, no limit on invoices or customers. Your book stays on your device.
+**[Open the app](https://alithm.dev/invoice/)** in the browser, on a computer or a phone, or **[download it](https://github.com/alithmdev/free-invoice/releases/latest)** for Windows, Mac or Linux. No account, no watermark, no limit on invoices or customers. Your book stays on your device.
 
 ![An invoice on yellow paper. The book next to it shows drafts in white, sent invoices in yellow and paid ones in pink](docs/book.png)
 
@@ -21,6 +21,7 @@ Write an invoice, save it as a PDF, and see at a glance who still owes you. Esti
 
 ## Good to know
 
+- The installers aren't signed, so Windows and Mac warn you before the first start. [The release page](https://github.com/alithmdev/free-invoice/releases/latest) says what that means and how to check a file.
 - Your invoices are only in this browser on this device. If you delete the browser data, they are gone. Use "Keep your book safe" to save a copy, and open that copy on another device.
 - It doesn't send email and doesn't take payments. Save or share the PDF, and write how you want to be paid on the invoice.
 - One tax rate for each invoice. You can leave single lines out of it.
