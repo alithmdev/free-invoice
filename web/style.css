@@ -51,8 +51,8 @@ button { cursor: pointer; border: 0; background: none; border-radius: .5rem; pad
 .stub.late .when { color: var(--red); font-weight: 700 }
 .stub[aria-current] { transform: translateX(.6rem) }
 @media (prefers-reduced-motion: no-preference) { .stub { transition: transform .18s ease-out } .ready .stub:hover { transform: translateX(.6rem) } }
-.none, #safe { color: var(--dim) }
-#safe { align-self: start }
+.none, #safe, #get { color: var(--dim) }
+#safe, #get { align-self: start }
 
 #desk { padding: 2rem 2rem 5rem; min-width: 0 }
 .stack { position: relative }
