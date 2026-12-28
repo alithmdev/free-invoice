@@ -1,6 +1,6 @@
 [package]
 name = "free-invoice"
-version = "0.2.0"
+version = "0.3.0"
 description = "Write invoices, estimates and receipts, save them as PDF, and see who still owes you."
 authors = ["Alithm"]
 license = "MIT"

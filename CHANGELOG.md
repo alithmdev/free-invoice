@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-28)
 
 - Fits the smallest phones, 320 pixels wide.
 - The web version has a link to the app for your computer.
@@ -16,6 +16,7 @@ Money that was wrong before and is right now:
 Nothing gets lost with two windows, or when saving goes wrong:
 
 - Two windows can't give two new invoices the same number. A number you type yourself is still allowed, and you are told when it is used.
+- Closing a window right after typing no longer loses the last words, or saves them twice.
 - If two windows change one invoice, the second version is kept as a draft next to the first. A sheet deleted in one window leaves the other, and Undo never writes over a newer version.
 - An invoice that can't be saved is named, kept and tried again. A deletion that fails says so. A copy of your book is made from what is stored.
 - The PDF and the logo go to the invoice you picked them for, also if you open another one meanwhile.
