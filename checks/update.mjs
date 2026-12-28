@@ -6,12 +6,14 @@ if (!process.env.GITHUB_ACTIONS) { console.log('This installs the app. It only r
 const [was, now] = process.argv.slice(2).map((f) => path.resolve(f)), home = path.join(process.env.LOCALAPPDATA, 'Free Invoice'), exe = () => path.join(home, fs.readdirSync(home).find((f) => f.endsWith('.exe') && !/^uninstall/i.test(f)))
 const shell = (c) => spawnSync('powershell', ['-NoProfile', '-Command', c], { encoding: 'utf8' }).stdout.trim()
 const install = (f) => { const r = spawnSync(f, ['/S']); say(r.status === 0, 'installed ' + path.basename(f), shell(`(Get-Item '${exe()}').VersionInfo.ProductVersion`)) }
-let port = 9300
+// The door into the window. GitHub's machine runs everything as administrator, and there WebView takes this setting only from the machine's own registry.
+const port = 9301
+shell(`New-Item -Force 'HKLM:\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments' | New-ItemProperty -Force -Name 'free-invoice.exe' -Value '--remote-debugging-port=${port} --remote-allow-origins=*' | Out-Null`)
 /** Opens the installed app and gives its page to drive. */
 async function open() {
-  const p = ++port, app = spawn(exe(), { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${p} --remote-allow-origins=*` } }); let page, ended = false; app.on('exit', () => { ended = true })
-  for (let i = 0; i < 120 && !page; i++) { await sleep(500); page = await fetch(`http://127.0.0.1:${p}/json`).then((r) => r.json()).then((l) => l.find((t) => t.type === 'page')).catch(() => null) }
-  if (!page) { console.log('app ended:', ended, '\n' + shell(`Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '*Free Invoice*' -or $_.Name -like 'msedgewebview2*' } | ForEach-Object { $_.Name + ' ' + $_.CommandLine }; Get-NetTCPConnection -State Listen | Where-Object LocalPort -ge 9222 | Select-Object LocalPort,OwningProcess | Out-String; whoami /groups | Select-String 'Mandatory'`), '\n' + await fetch(`http://127.0.0.1:${p}/json`).then((r) => r.text()).catch((e) => String(e.cause ?? e))); throw Error('the window never answered') }
+  const app = spawn(exe()); let page, ended = false; app.on('exit', () => { ended = true })
+  for (let i = 0; i < 120 && !page; i++) { await sleep(500); page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((t) => t.type === 'page')).catch(() => null) }
+  if (!page) { console.log('app ended:', ended, shell(`Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object -First 1 -ExpandProperty CommandLine`)); throw Error('the window never answered') }
   const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no }); let id = 0; const wait = new Map(), errors = []
   ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text); wait.get(m.id)?.(m); wait.delete(m.id) }
   const send = (method, params = {}) => new Promise((r) => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })) }); await send('Runtime.enable')
