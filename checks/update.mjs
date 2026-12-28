@@ -35,5 +35,8 @@ try {
   await a.js(`put('#lines li .qty','4');0`); await sleep(2500); await a.close(); a = await open(); await a.until(`/180/.test(document.querySelector('#o-total').textContent)`, 'the change'); say(true, 'a change in the new version is kept too')
   if (await a.js(`!!document.querySelector('#language')`)) { await a.js(`put('#language','es');0`); await a.until(`/Factura/.test(document.querySelector('#pad h2').textContent)`, 'the Spanish paper'); await a.shot('spanish'); say(true, 'the old invoice can be printed in Spanish') }
   say(!a.errors.length, 'no errors', a.errors.join(' ')); await a.close()
+  // The other way: the setup window offers to take the old version off first.
+  const gone = exe(); spawnSync(path.join(home, 'uninstall.exe'), ['/S']); for (let i = 0; i < 200 && fs.existsSync(gone); i++) await sleep(100); say(!fs.existsSync(gone), 'taken off'); await sleep(1500)
+  install(now); a = await open(); await a.until(`document.querySelectorAll('.stub').length===1&&/180/.test(document.querySelector('#o-total').textContent)`, 'the invoice after taking the app off first'); say(true, 'taken off and installed again, the invoice is there'); await a.close()
 } catch (e) { say(false, e.message) }
 process.exit()
