@@ -5,7 +5,7 @@ import { count, show, coins } from './money.mjs'
 import { setPages, svg, fileName, longDate } from './sheet.mjs'
 import { toPdf } from './pdf.mjs'
 import { openFont } from './sfnt.mjs'
-import { give, forComputer } from './give.mjs'
+import { give, forComputer, unsaved } from './give.mjs'
 
 const $ = (id) => document.getElementById(id), LANG = navigator.language?.startsWith('en') ? navigator.language : 'en-US', LETTER = /-(US|CA|MX|PH|CO|CL)$/.test(navigator.language ?? '')
 function el(tag, set = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(set)) if (v === undefined || v === null || v === false) continue; else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v === true ? '' : v); e.append(...kids.filter((k) => k || k === 0)); return e }
@@ -34,15 +34,18 @@ async function store(d) {
   const was = structuredClone(d); flying.add(d)
   let got
   try { got = await db.change((all) => { const r = B.place(all, was, seen.get(was.id), auto.has(was.id)); return { ...r, put: [r.doc] } }) } catch (e) { // it stays pending and is tried again
-    flying.delete(d); pending.add(d); failed.add(d); clearTimeout(again); again = setTimeout(keep, 15000)
+    flying.delete(d); pending.add(d); failed.add(d); clearTimeout(again); again = setTimeout(keep, 15000); guard()
     return say(`${W.notSaved([...failed].map((x) => x.no || W.noName).join(', '))} ${e?.name === 'QuotaExceededError' ? W.full : W.noStore}`, { bad: true })
   }
   for (const k of ['id', 'no', 'status', 'paid', 'got']) if (got.doc[k] !== was[k]) d[k] = got.doc[k]
-  flying.delete(d); failed.delete(d); forget(TAB + was.id); auto.delete(was.id); seen.set(d.id, got.doc.edited); tell?.postMessage(d.id); if (stored === true) { stored = 'asked'; navigator.storage?.persist?.().catch(() => {}) }
+  flying.delete(d); failed.delete(d); guard(); forget(TAB + was.id); auto.delete(was.id); seen.set(d.id, got.doc.edited); tell?.postMessage(d.id); if (stored === true) { stored = 'asked'; navigator.storage?.persist?.().catch(() => {}) }
   await reload()
   const why = got.why ? W[got.why] : got.doc.no !== was.no ? W.renumbered(was.no, got.doc.no) : ''
   if (why) { if (d === doc) freshen(); say(why, { bad: true }) }
 }
+/** Closing asks first only while a sheet could not be saved. The installed app is told, because it asks by itself. */
+const guard = () => unsaved(failed.size > 0)
+addEventListener('beforeunload', (e) => { if (failed.size) { e.preventDefault(); e.returnValue = true } })
 const forget = (key) => { try { localStorage.removeItem(key) } catch {} }
 /** A closing window has no time to read and then write. What is not stored yet is put down in one step here, and saved by another window or at the next start. */
 function leave() {
@@ -54,7 +57,7 @@ const pickUp = () => queue(async () => {
   let keys; try { keys = Object.keys(localStorage).filter((k) => k.startsWith(LEFT)) } catch { return }
   for (const key of keys) {
     let d, was, own; try { [d, was, own] = JSON.parse(localStorage.getItem(key)) } catch { continue } // another window has taken it
-    try { await db.change((all) => ({ put: all.some((x) => x.edited === d.edited) ? [] : [B.place(all, d, was ?? undefined, own).doc] })); forget(key); tell?.postMessage(d.id) } catch (e) { console.warn(e); if (isNew(d)) { docs.push(d); pending.add(d) } }
+    try { await db.change((all) => ({ put: all.some((x) => x.edited === d.edited) ? [] : [B.place(all, d, was ?? undefined, own).doc] })); forget(key); tell?.postMessage(d.id) } catch (e) { console.warn(e); if (isNew(d)) { docs.push(d); pending.add(d); failed.add(d); guard() } }
   }
   if (keys.length) await reload()
 })
@@ -95,14 +98,15 @@ function drawBook() {
   $('show').textContent = document.body.classList.contains('open') ? W.back : W.book
   if (!$('stubs')) $('book').append(
     el('p', { id: 'owed' }), el('div', { className: 'new' }, button(W.make.invoice, () => start('invoice'), { className: 'main' }), button(W.kinds.estimate, () => start('estimate'), { ariaLabel: W.make.estimate }), button(W.kinds.receipt, () => start('receipt'), { ariaLabel: W.make.receipt })),
-    el('input', { id: 'find', type: 'search', placeholder: W.find, ariaLabel: W.find, oninput: (e) => { find = e.target.value; drawBook() } }), el('ol', { id: 'stubs' }), button(W.keep.title, openKeep, { id: 'safe', className: 'link' }), forComputer ? el('a', { id: 'get', className: 'link', href: 'https://alithm.dev/apps/#invoice', textContent: W.get }) : '')
-  $('owed').textContent = docs.length ? (owe.length ? W.owed(owe) : W.even) : W.empty; $('find').hidden = docs.length < 6 && !find; $('safe').hidden = !docs.length
+    el('input', { id: 'find', type: 'search', placeholder: W.find, ariaLabel: W.find, oninput: (e) => { find = e.target.value; drawBook() } }), el('ol', { id: 'stubs' }), button(W.totals.title, openTotals, { id: 'add-up', className: 'link' }), button(W.keep.title, openKeep, { id: 'safe', className: 'link' }), forComputer ? el('a', { id: 'get', className: 'link', href: 'https://alithm.dev/apps/#invoice', textContent: W.get }) : '')
+  $('owed').textContent = docs.length ? (owe.length ? W.owed(owe) : W.even) : W.empty; $('find').hidden = docs.length < 6 && !find; $('safe').hidden = $('add-up').hidden = !docs.length
   $('stubs').replaceChildren(...hits.map((d) => {
     const st = B.state(d, now), c = count(d), open = d.kind === 'invoice' && (st === 'sent' || st === 'late'), left = open ? c.due : c.total, note = st === 'late' ? W.lateBy(days(d.due, now)) : open && c.due <= 0 ? W.nothingDue : open && d.due ? W.dueIn(days(now, d.due)) : d.kind === 'receipt' ? W.kinds.receipt : st === 'paid' ? W.states.paid : (d.kind === 'estimate' ? W.kinds.estimate + ', ' : '') + (st === 'sent' && d.kind === 'estimate' ? W.states.sent.toLowerCase() : d.kind === 'estimate' ? W.states.draft.toLowerCase() : W.states[st])
     return el('li', {}, el('button', { type: 'button', className: 'stub ' + st, 'aria-current': d.id === doc?.id ? 'true' : null, onclick: () => { document.body.classList.remove('open'); openDoc(d) } }, el('b', { textContent: d.to.trim().split('\n')[0] || W.noName }), el('span', { className: 'much', textContent: show(left, d.currency, LANG) }), el('span', { className: 'no', textContent: d.no }), el('span', { className: 'when', textContent: note })))
   }), ...(q && !hits.length ? [el('li', { className: 'none', textContent: W.nothing })] : []))
   $('show').setAttribute('aria-expanded', document.body.classList.contains('open'))
   if (doc && $('twice')) twice() // another window may just have taken the number
+  if ($('totals').open) drawTotals()
 }
 $('show').onclick = () => { document.body.classList.toggle('open'); drawBook(); scrollTo(0, 0) }
 
@@ -129,15 +133,16 @@ function turn(s) {
 function copy(kind) { const d = B.again(docs, doc, kind); auto.add(d.id); if (kind === 'receipt') Object.assign(d, { status: 'paid', paidOn: doc.paidOn || d.date }); keep(); doc = d; changed(true); openDoc(d) }
 function removeDoc() {
   const d = doc; clearTimeout(timer)
-  let typed = pending.delete(d); failed.delete(d); forget(TAB + d.id); docs = docs.filter((x) => x.id !== d.id); latest()
+  let typed = pending.delete(d), broke = failed.delete(d); guard(); forget(TAB + d.id); docs = docs.filter((x) => x.id !== d.id); latest()
   say(W.removed(d.no), { act: [W.undo, () => queue(() => restore(d))] })
   queue(async () => {
-    typed = pending.delete(d) || typed; failed.delete(d) // a save that was still on its way
+    typed = pending.delete(d) || typed; broke = failed.delete(d) || broke; guard() // a save that was still on its way
     let why = null
     try { if (seen.has(d.id) && !(await db.drop(d.id, seen.get(d.id)))) why = W.notRemoved } catch { why = W.notDeleted }
     if (!why) { seen.delete(d.id); auto.delete(d.id); tell?.postMessage(d.id); return reload() }
     if (isNew(d)) docs.push(d)
     if (typed) pending.add(d)
+    if (broke) { failed.add(d); guard() }
     openDoc(d); if (why === W.notRemoved) await reload()
     say(why(d.no), { bad: true })
   })
@@ -183,13 +188,20 @@ function drawPad() {
 const row = (...k) => el('div', { className: 'sum' }, ...k)
 const twice = () => { $('twice').textContent = doc.no.trim() && docs.some((d) => d.id !== doc.id && d.kind === doc.kind && d.no.trim() === doc.no.trim()) ? W.taken(doc.no.trim()) : '' }
 function dress() { const p = $('pad'); p.className = B.state(doc) === 'late' ? 'sent' : B.state(doc); p.style.setProperty('--ink', doc.color); const s = p.querySelector('.paper:not(.gone) .stamp'); s.replaceChildren(P.stamp, doc.paidOn ? el('small', { textContent: longDate(doc.paidOn, LANG) }) : '') }
-function lines(at) {
+/** One place up or down. The cursor stays on the button of the moved line, or on the other one at the end of the list. */
+function move(k, by) {
+  const [it] = doc.items.splice(k, 1); doc.items.splice(k + by, 0, it); lines(); changed()
+  const [up, down] = $('lines').children[k + by].querySelectorAll('.move button'), same = by < 0 ? up : down
+  ;(same.disabled ? (by < 0 ? down : up) : same).focus()
+}
+function lines() {
   $('lines').replaceChildren(...doc.items.map((it, k) => el('li', {},
     el('textarea', { value: it.text, rows: 1, maxLength: B.MOST.text, placeholder: W.text, ariaLabel: `${W.text} ${k + 1}`, oninput: (e) => { it.text = e.target.value; grow(e.target); changed() } }),
     el('input', { className: 'qty', value: it.qty, ariaLabel: `${W.qty} ${k + 1}`, placeholder: '1', ...number, oninput: (e) => { it.qty = e.target.value; sums(); changed() } }),
     el('input', { className: 'price', value: it.price, ariaLabel: `${W.price} ${k + 1}`, placeholder: '0.00', ...number, oninput: (e) => { it.price = e.target.value; sums(); changed() }, onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); if (k === doc.items.length - 1) $('add').click(); else $('lines').children[k + 1].querySelector('textarea').focus() } } }),
     el('output', { ariaLabel: `${W.amount} ${k + 1}` }), el('label', { className: 'tax' }, el('input', { type: 'checkbox', checked: it.tax, onchange: (e) => { it.tax = e.target.checked; sums(); changed() } }), W.taxed),
-    button('', () => { doc.items.splice(k, 1); if (!doc.items.length) doc.items.push(B.line()); lines(); $('lines').children[Math.min(k, doc.items.length - 1)].querySelector('textarea').focus(); changed() }, { className: 'x', ariaLabel: `${W.drop} ${k + 1}`, title: W.drop }))))
+    button('', () => { doc.items.splice(k, 1); if (!doc.items.length) doc.items.push(B.line()); lines(); $('lines').children[Math.min(k, doc.items.length - 1)].querySelector('textarea').focus(); changed() }, { className: 'x', ariaLabel: `${W.drop} ${k + 1}`, title: W.drop }),
+    doc.items.length > 1 ? el('div', { className: 'move' }, ...[[-1, W.up, 'up', !k], [1, W.down, 'down', k === doc.items.length - 1]].map(([by, label, way, disabled]) => button('', () => move(k, by), { className: way, disabled, ariaLabel: `${label} ${k + 1}`, title: label }))) : null)))
   const used = new Set(doc.items.map((i) => i.text.trim())), again = [...B.things(docs)].filter(([t]) => !used.has(t)).slice(0, 5)
   $('again').replaceChildren(...(again.length ? [el('span', { textContent: W.again }), ...again.map(([t, price]) => button(t.split('\n')[0].slice(0, 40), () => { if (full()) return; const last = doc.items.at(-1), it = { ...B.line(), text: t, price }; if (!last.text.trim() && !last.price.trim()) Object.assign(last, { text: t, price }); else doc.items.push(it); lines(); changed() }))] : []))
   $('lines').querySelectorAll('textarea').forEach(grow); sums()
@@ -229,6 +241,34 @@ async function openView() {
   v.replaceChildren(el('div', { className: 'row' }, button(W.save, async () => { try { const got = await give(file, name); if (got) say(W.saved(got)) } catch (e) { console.error(e); say(W.failed, { bad: true }) } }, { className: 'main', id: 'save' }), can && button(W.share, () => navigator.share({ files: [file], title: name }).catch(() => {})), button(W.print, () => { $('print').replaceChildren(...drawn()); $('print').className = snap.paper; print() }), mark, button(W.close, () => v.close(), { className: 'end' })), r.s.lost.length ? el('p', { className: 'oops', role: 'alert', textContent: W.lost(r.s.lost.slice(0, 12)) }) : '', el('div', { className: 'pages', tabIndex: 0 }, ...drawn()))
   v.showModal(); $('save').focus()
 }
+
+// ---- what was billed and paid
+let year = null
+/** One table for each currency: the year, its months, and the receipts apart. */
+function table(y, b) {
+  const T = W.totals, keys = ['billed', 'tax', 'total', 'paid', 'owed']
+  const tr = (name, v, className) => el('tr', { className, role: 'row' }, el('th', { scope: 'row', role: 'rowheader', textContent: name }), ...keys.map((k) => el('td', { role: 'cell', 'data-label': T[k], textContent: k === 'owed' && className === 'receipts' ? '' : show(v[k], b.currency, LANG) })))
+  return el('table', { role: 'table' }, el('caption', { textContent: `${b.currency}, ${nameOf.of(b.currency)}` }),
+    el('thead', { role: 'rowgroup' }, el('tr', { role: 'row' }, ...[T.month, ...keys.map((k) => T[k])].map((t) => el('th', { scope: 'col', role: 'columnheader', textContent: t })))),
+    el('tbody', { role: 'rowgroup' }, tr(y.year || T.noDate, b.all, 'whole'), ...b.months.map(([m, v]) => tr(B.monthName(m, LANG), v)), b.receipts ? tr(T.receipts, b.receipts, 'receipts') : ''))
+}
+/** The tables and what they count, for the screen and for paper. */
+function sheetOf(y) {
+  const T = W.totals, apart = y.books.some((b) => b.receipts), over = y.books.some((b) => b.all.total - b.all.paid !== b.all.owed)
+  return el('div', { className: 'tally' }, ...y.books.map((b) => table(y, b)), el('p', { textContent: T.counts }), apart ? el('p', { textContent: T.apart }) : '', over ? el('p', { textContent: T.over }) : '')
+}
+function drawTotals() {
+  const T = W.totals, v = $('totals'), all = B.totals(docs), y = all.find((x) => x.year === year) ?? all[0], had = v.contains(document.activeElement)
+  year = y?.year ?? null
+  v.replaceChildren(el('h2', { textContent: T.title }),
+    y ? el('div', { className: 'row years', role: 'group', ariaLabel: T.year }, ...all.map((x) => button(x.year || T.noDate, () => { year = x.year; drawTotals() }, { ariaPressed: String(x === y) }))) : '',
+    y ? sheetOf(y) : el('p', { textContent: T.none }),
+    el('div', { className: 'row' }, y && button(T.print, () => { $('print').replaceChildren(el('h2', { textContent: T.name(y.year) }), sheetOf(y)); $('print').className = 'totals'; print() }),
+      y && button(T.csv, async () => { try { const name = T.name(y.year) + '.csv', got = await give(new Blob([B.totalsCsv(y, coins)], { type: 'text/csv' }), name); if (got) say(W.saved(got)) } catch (e) { console.error(e); say(W.keep.failed, { bad: true }) } }),
+      button(W.close, () => v.close(), { className: 'end' })))
+  if (had) (v.querySelector('[aria-pressed=true]') ?? v.querySelector('button')).focus()
+}
+function openTotals() { year = null; drawTotals(); $('totals').showModal(); $('totals').querySelector('button').focus() }
 
 // ---- copies of the book
 async function openKeep() {

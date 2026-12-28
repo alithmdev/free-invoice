@@ -51,8 +51,9 @@ button { cursor: pointer; border: 0; background: none; border-radius: .5rem; pad
 .stub.late .when { color: var(--red); font-weight: 700 }
 .stub[aria-current] { transform: translateX(.6rem) }
 @media (prefers-reduced-motion: no-preference) { .stub { transition: transform .18s ease-out } .ready .stub:hover { transform: translateX(.6rem) } }
-.none, #safe, #get { color: var(--dim) }
-#safe, #get { align-self: start }
+.none, #add-up, #safe, #get { color: var(--dim) }
+#add-up, #safe, #get { align-self: start }
+#add-up { margin-bottom: -1rem }
 
 #desk { padding: 2rem 2rem 5rem; min-width: 0 }
 .stack { position: relative }
@@ -98,6 +99,20 @@ button { cursor: pointer; border: 0; background: none; border-radius: .5rem; pad
 .x { padding: 0; min-height: 2.5rem; color: var(--soft); grid-column: 5; grid-row: 1 }
 .x::before { content: ''; display: block; width: .8rem; height: .8rem; margin: auto; background: linear-gradient(45deg, transparent 44%, currentColor 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, currentColor 44% 56%, transparent 56%) }
 .x:hover { color: var(--red) }
+.move { grid-column: 2 / -1; grid-row: 2; justify-self: end; display: flex; gap: .25rem }
+.move button { width: 2rem; min-height: 1.75rem; padding: 0; color: var(--soft) }
+.move button::before { content: ''; display: block; width: .5rem; height: .5rem; margin: auto; border: solid currentColor; border-width: 2px 0 0 2px; transform: translateY(2px) rotate(45deg) }
+.move .down::before { transform: translateY(-2px) rotate(225deg) }
+.move button:hover { background: #1c20300d }
+.move button:disabled { opacity: .25; cursor: default; background: none }
+@media (pointer: coarse), (max-width: 40rem) { .move button { width: 2.75rem; min-height: 2.75rem } }
+/* With a mouse and a wide page the arrows stand in the paper's margin, so a line stays one line high. */
+@media (pointer: fine) and (min-width: 62.01rem) {
+  #lines li { position: relative }
+  .move { position: absolute; grid-area: auto; left: -2.3rem; top: .3rem; flex-direction: column; gap: 0; opacity: .45 }
+  .move button { width: 1.9rem; min-height: 1.5rem }
+  #lines li:is(:hover, :focus-within) .move { opacity: 1 }
+}
 .under { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: .8rem 0 1.4rem; align-items: baseline }
 #add { color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--ink) }
 #add:hover { background: #ffffff8c }
@@ -148,6 +163,30 @@ dialog .end { margin-left: auto; box-shadow: none }
 #keep { padding: 1.75rem; width: 34rem }
 #keep h2 { font-size: 1.5rem; margin-bottom: .5rem }
 #keep .last { margin: .75rem 0 1.25rem; color: var(--soft) }
+#totals { padding: 1.75rem; width: 56rem }
+#totals h2 { font-size: 1.5rem; margin-bottom: .75rem }
+#totals [aria-pressed=true] { background: var(--yellow); font-weight: 700 }
+.tally { container: tally / inline-size; margin: .25rem 0 1.25rem }
+.tally table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-variant-numeric: tabular-nums }
+.tally caption { text-align: left; font-weight: 700; padding-bottom: .35rem }
+.tally :is(th, td) { padding: .4rem .5rem; text-align: right; vertical-align: top; border-bottom: 1px solid var(--rule) }
+.tally tr > :first-child { text-align: left }
+.tally thead th { font-size: .88rem; border-bottom: 2px solid var(--carbon) }
+.tally tbody th { font-weight: 400 }
+.tally .whole { background: var(--yellow); font-weight: 700 }
+.tally .whole th { font-weight: 700 }
+.tally .receipts { background: var(--pink) }
+.tally p { margin-top: .75rem; font-size: .9rem; color: var(--soft) }
+@container tally (max-width: 40rem) {
+  .tally :is(table, caption, tbody, tr, th, td) { display: block }
+  .tally thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .tally tr { padding: .45rem .6rem; border-bottom: 1px solid var(--rule) }
+  .tally :is(th, td) { padding: 0; border: 0 }
+  .tally tbody th { font-weight: 700 }
+  .tally td { display: flow-root; overflow-wrap: anywhere }
+  .tally td::before { content: attr(data-label); float: left; margin-right: .75rem; color: var(--soft); font-weight: 400 }
+  .tally td:empty { display: none }
+}
 #said { position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); z-index: 9; width: max-content; max-width: calc(100vw - 2rem) }
 #said.on { background: #fff; color: var(--type); padding: .5rem 1.1rem; border-radius: .5rem; box-shadow: 0 6px 24px #0007; display: flex; align-items: center; gap: .75rem; min-height: 2.75rem }
 #said.bad { box-shadow: inset 0 0 0 2px var(--red), 0 6px 24px #0007 }
@@ -176,10 +215,12 @@ dialog .end { margin-left: auto; box-shadow: none }
   #lines li { grid-template-columns: 4rem 1fr 1fr 2rem; gap: 0 .9rem; padding: .5rem 0 }
   #lines textarea { grid-column: 1 / 4 }
   #lines .x { grid-column: 4 }
-  #lines .tax { grid-column: 1 / 4 }
+  #lines .tax { grid-column: 1 }
+  .move { grid-row: 3 }
   .sum { grid-template-columns: 1fr 5rem 7rem; gap: 0 .8rem }
   .stamp { position: static; width: max-content; margin: 0 0 1rem auto; font-size: 1.8rem; transform: rotate(-5deg) }
   .looks { gap: 1rem }
+  #totals { padding: 1rem; max-width: calc(100vw - 1rem) }
   .steps button { padding-inline: .8rem }
 }
 @media (max-width: 22rem) {
@@ -190,5 +231,6 @@ dialog .end { margin-left: auto; box-shadow: none }
   fieldset { min-width: 0 } fieldset input { max-width: 100%; min-width: 0 }
 }
 @page { margin: 0 }
-@media print { html, body { background: #fff; display: block } body > :not(#print) { display: none !important } #print { display: block } #print .page { box-shadow: none; break-after: page; break-inside: avoid } #print .page:last-child { break-after: auto } #print.letter svg { width: 8.5in; height: 10.99in } #print.a4 svg { width: 210mm; height: 296.8mm } }
+@page totals { margin: 14mm }
+@media print { html, body { background: #fff; display: block } body > :not(#print) { display: none !important } #print { display: block } #print .page { box-shadow: none; break-after: page; break-inside: avoid } #print .page:last-child { break-after: auto } #print.totals { page: totals; color: var(--type); font-size: 10pt } #print.totals td { overflow-wrap: anywhere } #print.totals tr { break-inside: avoid; print-color-adjust: exact } #print.letter svg { width: 8.5in; height: 10.99in } #print.a4 svg { width: 210mm; height: 296.8mm } }
 @media (forced-colors: active) { .steps [aria-pressed=true] { outline: 2px solid } }

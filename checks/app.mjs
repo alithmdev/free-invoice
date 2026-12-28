@@ -162,4 +162,72 @@ async function parts(p, q) {
     const n = await p.js(`(()=>{const pages=[...document.querySelectorAll('#view .page')];document.querySelector('#view').close();const box=document.createElement('div');Object.assign(box.style,{position:'fixed',left:0,top:0,right:0,bottom:0,zIndex:99,background:'#777',display:'flex',gap:'16px',padding:'16px',alignItems:'flex-start'});for(const p of pages){Object.assign(p.style,{width:'612px',flex:'none',margin:0,background:'#fff'});box.append(p)}document.body.append(box);return pages.length})()`)
     await p.size(Math.min(n, 3) * 628 + 16, 824); await sleep(300); await p.shot(`${S}/${name}.jpg`); await p.size(1360, 900); ok('picture of ' + name, true)
   })
+  // ---- totals
+  const rows = (page) => page.js(`[...document.querySelectorAll('#totals tbody tr')].map(r=>[...r.children].map(c=>c.textContent).join(' | '))`)
+  const totals = async (page) => { await press(page, 'Totals'); await page.until(`document.querySelector('#totals[open]')`) }
+  const work = (price, o = {}) => ({ items: [{ text: 'Work', qty: '1', price, tax: true }], ...o })
+  await part('totals', [sheet(1, 'Ada', { date: '2026-01-10', taxRate: '10%', paid: '40' }), sheet(2, 'Bob', { date: '2026-03-02', status: 'paid', paidOn: '2026-04-01', got: '100.00' }), sheet(3, 'Draft', { date: '2027-01-01', status: 'draft' }), sheet(4, 'Maybe', { date: '2027-01-01', kind: 'estimate' }), sheet(5, 'Eve', { date: '2025-06-01', currency: 'EUR' }), sheet(6, 'Cash', { date: '2026-05-01', kind: 'receipt', status: 'paid' }), sheet(7, 'Undated', { date: '' })], async () => {
+    await totals(p)
+    const years = () => p.js(`[...document.querySelectorAll('#totals .years button')].map(b=>b.textContent+(b.ariaPressed==='true'?'*':''))`)
+    ok('totals: the newest year with sheets is open', (await years()).join() === '2026*,2025,No date', await years())
+    const got = (await rows(p)).join(' / '), want = '2026 | $200.00 | $10.00 | $210.00 | $140.00 | $70.00 / January | $100.00 | $10.00 | $110.00 | $40.00 | $70.00 / March | $100.00 | $0.00 | $100.00 | $100.00 | $0.00 / Receipts | $100.00 | $0.00 | $100.00 | $100.00 | '
+    ok('totals: year, months and receipts apart', got === want, got)
+    await p.js(`document.querySelectorAll('#totals .years button')[1].focus()`); await key(p, 'Enter', 13); await sleep(100)
+    ok('totals: another year by keyboard, the cursor stays', (await years()).join() === '2026,2025*,No date' && (await p.js(`document.activeElement.textContent`)) === '2025' && (await rows(p))[0].startsWith('2025 | €100.00'), [await years(), await rows(p)])
+    await p.js(`window.given=[]`); await press(p, 'Save for a spreadsheet'); const f = await given(p, '.csv'), csv = Buffer.from(f.bytes).toString()
+    ok('totals: the spreadsheet is of that year', f.name === 'Totals 2025.csv' && csv.includes('EUR,2025,Whole year,100.00,0.00,100.00,0.00,100.00') && csv.includes('EUR,2025,June,'), [f.name, csv])
+    await press(p, 'No date'); ok('totals: no date has its own row', (await rows(p)).join() === 'No date | $100.00 | $0.00 | $100.00 | $0.00 | $100.00', await rows(p))
+    await press(p, '2026'); await p.js(`window.print=()=>{window.printed=1}`); await press(p, 'Print')
+    ok('totals: printing puts the tables on the paper', (await p.js(`window.printed===1&&document.querySelector('#print').className==='totals'&&document.querySelectorAll('#print table').length===1&&document.querySelector('#print h2').textContent==='Totals 2026'`)), await out(p, '#print'))
+    const { data } = await p.send('Page.printToPDF', { preferCSSPageSize: true }); fs.writeFileSync(path.join(S, 'totals-print.pdf'), Buffer.from(data, 'base64'))
+    await press(p, 'Close'); await open(p, 'Bob'); await press(p, 'Write a receipt'); await sleep(900)
+    ok('totals: a receipt from an invoice remembers it', (await stored()).some((d) => d.of === 'sheet2'), (await stored()).map((d) => d.of))
+    await totals(p); ok('totals: that receipt changes nothing', (await rows(p)).join(' / ') === want, await rows(p))
+  })
+  // ---- moving a line
+  const three = sheet(1, 'Ada', { items: ['Alpha', 'Bravo', 'Charlie'].map((text) => ({ text, qty: '1', price: '10', tax: true })) })
+  await part('moving a line', [three], async () => {
+    const order = () => p.js(`[...document.querySelectorAll('#lines textarea')].map(t=>t.value).join()`), off = () => p.js(`[...document.querySelectorAll('#lines .move button')].map(b=>+b.disabled).join('')`), at = () => p.js(`document.activeElement.ariaLabel`)
+    ok('moving a line: the useless buttons are off', (await off()) === '100001', await off())
+    await p.js(`document.querySelector('#lines li:first-child .down').focus()`); await key(p, 'Enter', 13); await sleep(100)
+    ok('moving a line: down, the cursor goes along', (await order()) === 'Bravo,Alpha,Charlie' && (await at()) === 'Move this line down 2', [await order(), await at()])
+    await key(p, 'Enter', 13); await sleep(100)
+    ok('moving a line: at the end the cursor takes the other button', (await order()) === 'Bravo,Charlie,Alpha' && (await at()) === 'Move this line up 3' && (await off()) === '100001', [await order(), await at()])
+    await sleep(900); ok('moving a line: the new order is kept', (await stored())[0].items.map((i) => i.text).join() === 'Bravo,Charlie,Alpha', (await stored())[0].items)
+    await press(p, 'See the PDF'); await p.until(`document.querySelector('#view[open] svg')`); const t = await p.js(`document.querySelector('#view svg').textContent`), where = ['Bravo', 'Charlie', 'Alpha'].map((w) => t.indexOf(w))
+    ok('moving a line: the PDF follows', where[0] >= 0 && where[0] < where[1] && where[1] < where[2], where); await press(p, 'Close')
+    await p.js(`document.querySelectorAll('#lines .x')[1].click();document.querySelector('#lines .x').click()`); ok('moving a line: one line has nothing to move', (await p.js(`document.querySelectorAll('#lines .move').length`)) === 0)
+  })
+  // ---- closing with something not saved
+  await part('warning before closing', [sheet(1, 'Ada')], async () => {
+    const asks = () => p.js(`(()=>{const e=new Event('beforeunload',{cancelable:true});dispatchEvent(e);return e.defaultPrevented})()`), told = () => p.js(`window.__TAURI_INTERNALS__.calls.filter(c=>c[0]==='unsaved').map(c=>c[1].yes).join()`)
+    const hears = (yes) => p.until(`window.__TAURI_INTERNALS__.calls.filter(c=>c[0]==='unsaved').at(-1)?.[1].yes===${yes}`) // a busy computer takes a while to save
+    const { identifier } = await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__TAURI_INTERNALS__={calls:[],invoke(...a){this.calls.push(a);return Promise.resolve()}}` })
+    try {
+      await p.open(at); await p.until(ready)
+      ok('closing: no question when all is saved', !(await asks())); await type(p, '#to', 'Ada B'); ok('closing: no question while a save is only on its way', !(await asks())); await sleep(900); ok('closing: no question after a save', !(await asks()))
+      await breaks(p, 'put', 'true'); await type(p, '#to', 'Ada C'); await hears(true)
+      ok('closing: asks while a sheet could not be saved', await asks()); ok('closing: the installed app is told', (await told()).endsWith('true'), await told())
+      await mend(p, 'put'); await type(p, '#to', 'Ada D'); await hears(false)
+      ok('closing: no question once it is saved', !(await asks())); ok('closing: and the installed app hears that', (await told()).endsWith('false'), await told())
+    } finally { await p.send('Page.removeScriptToEvaluateOnNewDocument', { identifier }) }
+  })
+  // ---- pictures of the totals and the line buttons. The phone is a new page, so it comes last.
+  const big = (n, month, price, o) => sheet(n, 'Customer ' + n, work(price, { date: `2026-${month}-05`, taxRate: '8.875%', ...o }))
+  await part('pictures of the totals', [big(1, '01', '1234567890.12', { paid: '1000000' }), big(2, '03', '48250.00', { status: 'paid', got: '52532.19' }), big(3, '12', '98765432.10', { currency: 'EUR' }), big(4, '02', '1200', { currency: 'EUR', paid: '1500' }), sheet(5, 'Cash', work('999999.99', { date: '2026-04-01', kind: 'receipt', status: 'paid' })), sheet(6, 'Old', { date: '2025-02-02' }), { ...three, id: 'lines', no: 'INV-0099', made: 500 }], async () => {
+    await p.size(1360, 900); await p.js(`document.querySelector('#lines').scrollIntoView({block:'center'});document.querySelector('#lines li:nth-child(2) .down').focus()`); await sleep(200); ok('moving a line: on a wide page the arrows add no height and stay on the paper', await p.js(`(()=>{const l=document.querySelector('#lines li:nth-child(2)'),b=l.querySelector('.up').getBoundingClientRect(),q=l.querySelector('.paper')??l.closest('.paper'),t=l.querySelector('textarea').getBoundingClientRect();return l.getBoundingClientRect().height<56&&b.left>=q.getBoundingClientRect().left&&b.right<=t.left+1})()`)); await p.shot(S + '/lines-desktop.jpg')
+    await totals(p); await sleep(200); await p.shot(S + '/totals-desktop.jpg')
+    const m = await b.page(375, 812, { touch: true, scale: 2, awake: true }); await m.open(at); await m.until(ready); await sleep(300)
+    await m.js(`document.querySelector('#lines').scrollIntoView({block:'center'})`); await sleep(200); await m.shot(S + '/lines-375.jpg')
+    const size = await m.js(`[...document.querySelectorAll('.move button')].map(b=>{const r=b.getBoundingClientRect();return Math.min(r.width,r.height)})`)
+    ok('line buttons are 44 px on touch', size.length === 6 && size.every((s) => s >= 44), size)
+    const row = `[...document.querySelectorAll('#lines li')].every(li=>{const y=s=>li.querySelector(s).getBoundingClientRect().top;return Math.abs(y('.qty')-y('.price'))<2&&y('.move button')>y('.price')+20})`
+    ok('phone: quantity and price stay on one row, the buttons below', await m.js(row))
+    await press(m, 'Your book'); await sleep(150); await m.shot(S + '/totals-button-375.jpg'); await totals(m)
+    const out = `(()=>{const v=document.querySelector('#totals'),r=v.getBoundingClientRect();return [v.scrollWidth-v.clientWidth,Math.max(...[...v.querySelectorAll('*')].filter(e=>!e.closest('thead')).map(e=>Math.max(e.getBoundingClientRect().right-r.right,e.scrollWidth-e.clientWidth)).filter(Number.isFinite)),r.right-innerWidth]})()`
+    for (const [w, h] of [[375, 1500], [320, 1600]]) { await m.size(w, h); await sleep(300); await m.shot(`${S}/totals-${w}.jpg`); const [a, c, d] = await m.js(out); ok(`totals at ${w} px: nothing is cut off`, a <= 0 && c <= 0 && d <= 0, [a, c, d]) }
+    await m.size(320, 640); await m.js(`document.querySelector('#totals').close()`); await press(m, 'Back to the sheet'); await m.js(`document.querySelector('#lines').scrollIntoView({block:'center'})`); await sleep(200); ok('320 px: quantity and price stay on one row too', await m.js(row)); await m.shot(S + '/lines-320.jpg')
+    ok('line buttons at 320 px: nothing sticks out', (await m.js(`Math.max(...[...document.querySelectorAll('.paper *')].map(e=>e.getBoundingClientRect().right))-innerWidth`)) <= 0)
+    await m.close()
+  })
 }

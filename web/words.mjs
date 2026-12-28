@@ -9,6 +9,13 @@ export const paper = {
 export default {
   kinds: { invoice: 'Invoice', estimate: 'Estimate', receipt: 'Receipt' }, states: { draft: 'Draft', sent: 'Sent', paid: 'Paid', late: 'Late' },
   make: { invoice: 'New invoice', estimate: 'New estimate', receipt: 'New receipt' }, book: 'Your book', back: 'Back to the sheet', find: 'Find a name or number', nothing: 'Nothing found', empty: 'Every invoice you write is kept here, on this device.', noName: 'No name yet',
+  totals: {
+    title: 'Totals', year: 'Year', month: 'Month', currency: 'Currency', whole: 'Whole year', billed: 'Billed', tax: 'Tax', total: 'Total', paid: 'Paid', owed: 'Still owed', noDate: 'No date', receipts: 'Receipts',
+    counts: 'Counts sent and paid invoices in the month of their date, not drafts or estimates. Paid is what has arrived for them, at any time.',
+    apart: 'Receipts are not added to the year. Some may repeat money from an invoice.', over: 'A credit or money paid over comes off what the same customer still owes.',
+    none: 'Nothing to add up yet. Sent and paid invoices show here.', print: 'Print', csv: 'Save for a spreadsheet', name: (y) => `Totals ${y || 'without date'}`,
+  },
+  up: 'Move this line up', down: 'Move this line down',
   owed: (list) => `You are owed ${list.join(' and ')}`, even: 'Nobody owes you anything', lateBy: (n) => `${s(n, 'day')} late`, dueIn: (n) => (n === 0 ? 'Due today' : `Due in ${s(n, 'day')}`),
   from: 'Your name, address, phone, email', to: 'Customer name and address', no: 'Number', date: 'Date', due: 'Due', valid: 'Valid until', known: 'Customers you know', logo: 'Add your logo', noLogo: 'Remove logo', badLogo: 'This picture can\'t be opened. Use a PNG or JPG.',
   text: 'What did you do or sell?', qty: 'Quantity', price: 'Price', amount: 'Amount', taxed: 'Taxed', drop: 'Remove this line', add: 'Add a line', again: 'Add again', bad: 'This isn\'t a number',
