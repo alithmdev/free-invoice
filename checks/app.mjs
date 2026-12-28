@@ -264,6 +264,39 @@ async function parts(p, q) {
     const lost = await p.js(`(async()=>{const [{setPages},{openFont},B]=await Promise.all(['./sheet.mjs','./sfnt.mjs','./book.mjs'].map(f=>import(f))),fonts={};for(const n of ['sans','sans-b','viet','viet-b','more','more-b'])fonts[n]=openFont(new Uint8Array(await (await fetch('fonts/'+n+'.ttf')).arrayBuffer()),n);const bad=[];for(const language of ['en','es','fr','de'])for(const currency of Intl.supportedValuesOf('currency')){const s=setPages({...B.fresh([],'invoice'),language,currency,items:[{...B.line(),text:'a',price:'1'}]},fonts);if(s.lost.length)bad.push(language+' '+currency+' '+s.lost.join(''))}return bad.join()})()`)
     ok('languages: every currency sign can be written', lost === '', lost)
   })
+  // ---- the email for the sheet. The link to the mail program is read, never clicked.
+  await part('the email on a phone held sideways', [sheet(1, 'Ada Fern\n4 Mill Lane\nada@fern.example')], async () => {
+    const m = await b.page(740, 340, { touch: true, awake: true }); await m.open(at); await m.until(ready); await press(m, 'See the PDF'); await m.until(`document.querySelector('#view[open] svg')`); await press(m, 'Write the email'); await sleep(200)
+    const got = await m.js(`(async()=>{const v=document.querySelector('#view'),out=[];for(const e of [document.querySelector('#mail input'),document.querySelector('#mail textarea'),...document.querySelectorAll('#mail .row > *'),document.querySelector('#view .page')]){e.scrollIntoView({block:'nearest'});await new Promise(r=>setTimeout(r,60));const r=e.getBoundingClientRect(),b=v.getBoundingClientRect(),y=Math.max(r.top,b.top)+Math.min(r.height,40)/2,hit=document.elementFromPoint(r.left+r.width/2,Math.min(y,b.bottom-3));out.push([e.tagName,!!hit&&(e.contains(hit)||hit===e)])}return out})()`)
+    ok('email sideways: every part can be reached', got.length === 5 && got.every((g) => g[1]), JSON.stringify(got)); await m.js(`document.querySelector('#mail textarea').scrollIntoView({block:'start'})`); await sleep(100); await m.shot(`${S}/email-side.jpg`); await m.close()
+  })
+  await part('write the email', [sheet(1, 'Ada Fern\n4 Mill Lane\nada@fern.example')], async () => {
+    for (const [w, h, touch] of [[1280, 800, false], [375, 740, true]]) {
+      const m = await b.page(w, h, { touch, awake: true }); await m.open(at); await m.until(ready); await press(m, 'See the PDF'); await m.until(`document.querySelector('#view[open] svg')`)
+      const href = () => m.js(`document.querySelector('#mail a').getAttribute('href')`), part = (u, k) => decodeURIComponent(new RegExp('[?&]' + k + '=([^&]*)').exec(u)?.[1] ?? '')
+      const wide = `(()=>{const v=document.querySelector('#view'),r=v.getBoundingClientRect();return Math.max(document.documentElement.scrollWidth-innerWidth,v.scrollWidth-v.clientWidth,...[...v.querySelectorAll('.row *,#mail,#mail *')].map(e=>Math.ceil(e.getBoundingClientRect().right-r.right)))})()`
+      ok(`email at ${w} px: the button is there and the part is closed`, await m.js(`(()=>{const b=[...document.querySelectorAll('#view .row button')].find(b=>b.textContent==='Write the email');return !!b&&b.ariaExpanded==='false'&&!document.querySelector('#mail').offsetParent})()`))
+      await press(m, 'Write the email'); await sleep(200); await m.shot(`${S}/email-${w}.jpg`)
+      const subject = await value(m, '#mail input'), text = await value(m, '#mail textarea'), first = await href(), paper = await m.js(`[...document.querySelectorAll('#view svg text')].map(t=>t.textContent)`), due = /Please pay by (.+)\.\n/.exec(text)?.[1]
+      ok(`email at ${w} px: the text is right`, subject === 'Invoice INV-0001 from Pine Row Gardens' && /^Hello Ada Fern,\n\nAttached is invoice INV-0001 for (US)?\$100\.00\. Please pay by [^\n]+\.\n\nThank you,\nPine Row Gardens$/.test(text), [subject, text])
+      ok(`email at ${w} px: amount and due date are written as on the paper`, paper.includes(due) && paper.some((t) => text.includes('for ' + t + '.')), [due, paper])
+      ok(`email at ${w} px: the link has the address, the subject and the text`, first.startsWith('mailto:ada@fern.example?subject=') && part(first, 'subject') === subject && part(first, 'body') === text.replace(/\n/g, '\r\n'), first)
+      ok(`email at ${w} px: nothing sticks out`, (await m.js(wide)) <= 0, await m.js(wide))
+      await type(m, '#mail input', 'New subject'); await type(m, '#mail textarea', 'Other words & more'); const next = await href()
+      ok(`email at ${w} px: the link changes with the fields`, part(next, 'subject') === 'New subject' && part(next, 'body') === 'Other words & more', next)
+      // by keyboard, from the button on
+      await m.js(`[...document.querySelectorAll('#view .row button')].find(b=>b.textContent==='Write the email').focus()`); const seen = []
+      for (let i = 0; i < 9 && seen.length < 4; i++) { await key(m, 'Tab', 9); const f = await m.js(`(()=>{const e=document.activeElement,r=e.getBoundingClientRect();return e.closest('#mail')&&[e.tagName,getComputedStyle(e).outlineStyle,r.top>=0&&r.bottom<=innerHeight]})()`); if (f) { seen.push(f); if (f[0] === 'A') { await sleep(150); await m.shot(`${S}/email-focus-${w}.jpg`) } } }
+      ok(`email at ${w} px: keyboard focus is visible on the fields and both buttons`, seen.map((s) => s[0]).join() === 'INPUT,TEXTAREA,A,BUTTON' && seen.every((s) => s[1] === 'solid' && s[2]), JSON.stringify(seen))
+      await m.js(`navigator.clipboard.writeText=async t=>{window.copied=t}`); await press(m, 'Copy the text'); await sleep(100)
+      ok(`email at ${w} px: copy says Copied`, (await m.js('window.copied')) === 'Other words & more' && (await m.js(`!![...document.querySelectorAll('#mail button')].find(b=>b.textContent==='Copied')`)))
+      await m.js(`navigator.clipboard.writeText=()=>Promise.reject(Error('no'))`); await m.until(`document.querySelector('#mail button').textContent==='Copy the text'`); await press(m, 'Copy the text'); await sleep(100)
+      ok(`email at ${w} px: a refused copy selects the text`, await m.js(`(()=>{const t=document.querySelector('#mail textarea');return document.activeElement===t&&t.selectionStart===0&&t.selectionEnd===t.value.length})()`))
+      const long = `!!document.querySelector('#mail .oops').offsetParent`, before = await m.js(long); await type(m, '#mail textarea', 'word '.repeat(500)); const cut = await href()
+      ok(`email at ${w} px: a text too long for the link says so`, !before && (await m.js(long)) && cut === 'mailto:ada@fern.example?subject=New%20subject' && (await m.js(wide)) <= 0, [before, cut])
+      await m.js(`document.querySelector('#view').scrollTop=1e6`); await sleep(150); await m.shot(`${S}/email-long-${w}.jpg`); await m.close()
+    }
+  })
   // Six lines, a tax, a discount and part paid, for the pictures; the other has sums over a million.
   const six = (rows) => rows.map(([text, qty, price]) => ({ text, qty, price, tax: true }))
   const shown = (language, o) => sheet(1, 'Willow Cafe\n4 Mill Lane\nWillow Bay', { language, from: 'Pine Row Gardens\n12 Pine Row, Willow Bay\nhello@example.com', date: '2026-09-28', due: '2026-10-28', paidOn: '', taxRate: '8.25%', discount: '10%', extra: '25', paid: '200', color: '#0f6b4f', ...o })

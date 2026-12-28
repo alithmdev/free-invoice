@@ -82,6 +82,13 @@ fn ours(url: &Url) -> bool {
 /// Every other link opens in the browser of the computer.
 fn outside(url: &Url) {
     if matches!(url.scheme(), "https" | "http" | "mailto") {
+        // The check on GitHub's machines opens no other program. It writes down what would have been opened.
+        if cfg!(feature = "check") {
+            if let Some(dir) = std::env::var_os("CHECK_DIR") {
+                let _ = std::fs::write(PathBuf::from(dir).join("outside.txt"), url.as_str());
+            }
+            return;
+        }
         let _ = open::that_detached(url.as_str());
     }
 }

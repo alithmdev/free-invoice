@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- "Write the email" next to the PDF buttons writes the email for an invoice, estimate or receipt in the language of the paper. Open it in your mail program or copy the text, and add the PDF yourself.
+
 ## 0.5.0 (2026-12-28)
 
 - The invoice, estimate or receipt itself can be printed in Spanish, French or German. Choose "Language of the paper" below the sheet. The app stays in English.

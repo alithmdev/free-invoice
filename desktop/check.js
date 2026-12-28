@@ -13,8 +13,8 @@ addEventListener('load', async () => {
   try {
     await until(() => document.body.classList.contains('ready'), 'the app')
     if (localStorage.checked) { await until(() => all('.stub').length === 1, 'the sheet after a restart'); report.before = JSON.parse(localStorage.checked); report.kept = $('.stub').textContent; report.done = true; await put(report); return }
-    type('#from', 'Pine Row Gardens\n12 Pine Row, Willow Bay'); type('#to', 'Café Żółć'); type('#lines li textarea', 'Hedge trimming'); type('#lines li .qty', '3'); type('#lines li .price', '45'); await wait(900)
-    report.total = $('#o-total').textContent; press('See the PDF'); await until(() => $('#view[open] svg'), 'the page'); $('#save').click(); await until(() => /is saved/.test(said()), 'the PDF'); report.said = [said()]; press('Close')
+    type('#from', 'Pine Row Gardens\n12 Pine Row, Willow Bay'); type('#to', 'Café Żółć\ncafe@zolc.example'); type('#lines li textarea', 'Hedge trimming'); type('#lines li .qty', '3'); type('#lines li .price', '45'); await wait(900)
+    report.total = $('#o-total').textContent; press('See the PDF'); await until(() => $('#view[open] svg'), 'the page'); $('#save').click(); await until(() => /is saved/.test(said()), 'the PDF'); report.said = [said()]; press('Write the email'); await until(() => $('#mail a')?.offsetParent, 'the email'); report.mail = $('#mail a').href; $('#mail a').click(); await wait(1500); if (!$('#view[open]')) throw Error('the mail link took the page away'); press('Close')
     press('Keep your book safe'); await until(() => $('#keep[open]'), 'the copies'); press('Save a copy'); await until(() => !$('#keep[open]'), 'the copy'); press('Keep your book safe'); await wait(300); press('List for a spreadsheet'); await until(() => !$('#keep[open]'), 'the list')
     await wait(800); localStorage.checked = JSON.stringify(report); location.reload(); return
     report.done = true; await put(report)

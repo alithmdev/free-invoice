@@ -4,6 +4,7 @@ import * as db from './db.mjs'
 import { count, show, coins } from './money.mjs'
 import { setPages, svg, fileName, longDate, localeOf, pdfInfo } from './sheet.mjs'
 import { toPdf } from './pdf.mjs'
+import { email, mailto } from './email.mjs'
 import { openFont } from './sfnt.mjs'
 import { give, forComputer, unsaved } from './give.mjs'
 
@@ -237,12 +238,22 @@ async function make(d) {
   let s = setPages(d, fonts, { lang: LANG, logo }); for (let i = 0; s.want.length && i < 4; i++) { await Promise.all(s.want.map(font)); s = setPages(d, fonts, { lang: LANG, logo }) }
   return { s, bytes: await toPdf(s, fonts, pdfInfo(d)) }
 }
+/** The email for the sheet, to read and change. A web page can't attach a file, so the person adds the PDF. */
+function mailPart(d) {
+  const M = W.mail, m = email(d, LANG), lang = B.langOf(d), link = () => { const l = mailto(m.to, subject.value, text.value); open.href = l.href; long.hidden = !l.long }
+  const subject = el('input', { value: m.subject, lang, autocomplete: 'off', oninput: link }), text = el('textarea', { value: m.text, lang, rows: 8, oninput: link })
+  const open = el('a', { className: 'main', textContent: M.open }), long = el('p', { className: 'oops', role: 'alert', textContent: M.long })
+  const copy = button(M.copy, async () => { try { await navigator.clipboard.writeText(text.value); copy.textContent = M.copied; setTimeout(() => { copy.textContent = M.copy }, 2000) } catch { text.focus(); text.select() } })
+  link()
+  return el('div', { id: 'mail', hidden: true }, el('p', { textContent: M.how }), el('label', {}, M.subject, subject), el('label', {}, M.text, text), long, el('div', { className: 'row' }, open, copy))
+}
 async function openView() {
   const d = doc; await keep() // the number is final once it is stored
   const snap = structuredClone(d); let r; try { r = await make(snap) } catch (e) { console.error(e); return say(W.failed, { bad: true }) }
   const name = fileName(snap) + '.pdf', file = new File([r.bytes], name, { type: 'application/pdf' }), v = $('view'), can = navigator.canShare?.({ files: [file] }), drawn = () => r.s.pages.map((_, i) => el('div', { className: 'page', innerHTML: svg(r.s, i, W.page(snap.no, i + 1, r.s.pages.length)) }))
   const mark = snap.kind !== 'receipt' && snap.status === 'draft' ? button(W.sent, (e) => { if (doc !== d) { if (!docs.includes(d)) return; openDoc(d) } turn('sent'); e.target.replaceWith(el('span', { className: 'ok', textContent: W.marked })) }) : null
-  v.replaceChildren(el('div', { className: 'row' }, button(W.save, async () => { try { const got = await give(file, name); if (got) say(W.saved(got)) } catch (e) { console.error(e); say(W.failed, { bad: true }) } }, { className: 'main', id: 'save' }), can && button(W.share, () => navigator.share({ files: [file], title: name }).catch(() => {})), button(W.print, () => { $('print').replaceChildren(...drawn()); $('print').className = snap.paper; print() }), mark, button(W.close, () => v.close(), { className: 'end' })), r.s.lost.length ? el('p', { className: 'oops', role: 'alert', textContent: W.lost(r.s.lost.slice(0, 12)) }) : '', el('div', { className: 'pages', tabIndex: 0 }, ...drawn()))
+  const mail = mailPart(snap), write = button(W.mail.write, () => { mail.hidden = !mail.hidden; write.ariaExpanded = String(!mail.hidden) }, { ariaExpanded: 'false', 'aria-controls': 'mail' })
+  v.replaceChildren(el('div', { className: 'row' }, button(W.save, async () => { try { const got = await give(file, name); if (got) say(W.saved(got)) } catch (e) { console.error(e); say(W.failed, { bad: true }) } }, { className: 'main', id: 'save' }), can && button(W.share, () => navigator.share({ files: [file], title: name }).catch(() => {})), button(W.print, () => { $('print').replaceChildren(...drawn()); $('print').className = snap.paper; print() }), write, mark, button(W.close, () => v.close(), { className: 'end' })), mail, r.s.lost.length ? el('p', { className: 'oops', role: 'alert', textContent: W.lost(r.s.lost.slice(0, 12)) }) : '', el('div', { className: 'pages', tabIndex: 0 }, ...drawn()))
   v.showModal(); $('save').focus()
 }
 
