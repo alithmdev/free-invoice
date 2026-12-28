@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-28)
 
 - "Write the email" next to the PDF buttons writes the email for an invoice, estimate or receipt in the language of the paper. Open it in your mail program or copy the text, and add the PDF yourself.
 
