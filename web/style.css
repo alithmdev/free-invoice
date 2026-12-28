@@ -57,6 +57,7 @@ button { cursor: pointer; border: 0; background: none; border-radius: .5rem; pad
 
 #desk { padding: 2rem 2rem 5rem; min-width: 0 }
 .stack { position: relative }
+#desk { overflow-x: clip } /* the papers underneath hang over the edge and must not widen the page */
 #pad { max-width: 53rem; margin: auto; --sheet: var(--white); --next: var(--yellow); --last: var(--pink) }
 #pad.sent { --sheet: var(--yellow); --next: var(--pink); --last: var(--carbon) }
 #pad.paid { --sheet: var(--pink); --next: var(--carbon); --last: var(--carbon) }
@@ -224,7 +225,6 @@ dialog .end { margin-left: auto; box-shadow: none }
   .steps button { padding-inline: .8rem }
 }
 @media (max-width: 22rem) {
-  #desk { overflow-x: clip }
   #acts { flex-wrap: wrap } #acts > :last-child { white-space: nowrap }
   .paper { padding-inline: 1rem }
   .sum { grid-template-columns: minmax(0, 1fr) 4rem 5.6rem; gap: 0 .5rem }

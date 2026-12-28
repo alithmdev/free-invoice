@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- On a phone the page is no longer wider than the screen, not even while a sheet is torn off.
+
 ## 0.4.0 (2026-12-28)
 
 - Totals: a button by your book shows what you billed, the tax, what has been paid and what is still owed, for each year and month, with every currency on its own. It can be printed and saved as a spreadsheet file.

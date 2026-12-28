@@ -228,6 +228,7 @@ async function parts(p, q) {
     for (const [w, h] of [[375, 1500], [320, 1600]]) { await m.size(w, h); await sleep(300); await m.shot(`${S}/totals-${w}.jpg`); const [a, c, d] = await m.js(out); ok(`totals at ${w} px: nothing is cut off`, a <= 0 && c <= 0 && d <= 0, [a, c, d]) }
     await m.size(320, 640); await m.js(`document.querySelector('#totals').close()`); await press(m, 'Back to the sheet'); await m.js(`document.querySelector('#lines').scrollIntoView({block:'center'})`); await sleep(200); ok('320 px: quantity and price stay on one row too', await m.js(row)); await m.shot(S + '/lines-320.jpg')
     ok('line buttons at 320 px: nothing sticks out', (await m.js(`Math.max(...[...document.querySelectorAll('.paper *')].map(e=>e.getBoundingClientRect().right))-innerWidth`)) <= 0)
+    ok('the page is not wider than the phone', (await m.js(`document.documentElement.scrollWidth`)) <= 320, await m.js(`document.documentElement.scrollWidth`))
     await m.close()
   })
 }
