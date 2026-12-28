@@ -5,6 +5,32 @@
 - Fits the smallest phones, 320 pixels wide.
 - The web version has a link to the app for your computer.
 
+Money that was wrong before and is right now:
+
+- An invoice with nothing left to pay is never late.
+- A paid invoice that you change so it costs more keeps the money you got, and the rest is owed again. "Mark as sent" after "Paid" no longer keeps a payment you never typed.
+- What one customer paid too much no longer lowers what another customer owes.
+- A receipt counts as paid in full.
+- "1/2" was read as 12. Now the app says it isn't a number. An amount in brackets, like (25.00), is a credit and is taken off.
+
+Nothing gets lost with two windows, or when saving goes wrong:
+
+- Two windows can't give two new invoices the same number. A number you type yourself is still allowed, and you are told when it is used.
+- If two windows change one invoice, the second version is kept as a draft next to the first. A sheet deleted in one window leaves the other, and Undo never writes over a newer version.
+- An invoice that can't be saved is named, kept and tried again. A deletion that fails says so. A copy of your book is made from what is stored.
+- The PDF and the logo go to the invoice you picked them for, also if you open another one meanwhile.
+- "Days late" moves on at midnight, a receipt is paid on its own date, and using a line again keeps the quantity and the tax box.
+
+Opening a copy of a book:
+
+- Long invoices are no longer cut at 500 lines, and prices written as plain numbers are no longer dropped. A copy with a value that can't be read is refused and nothing changes.
+- Dates, colors and pictures are checked. PNG logos work.
+
+The PDF:
+
+- Long names of a tax or a cost are printed whole. Huge amounts, long addresses and long invoice numbers stay on the page.
+- A title or a name with @ in it is written as it is.
+
 ## 0.2.0 (2026-12-28)
 
 - An installed app for Windows, Mac and Linux, next to the one in the browser. It works without internet from the first start.

@@ -42,7 +42,7 @@ export async function toPdf({ pages, w, h, tree, rtl }, fonts, { title = 'Invoic
     if (open !== null) s += 'ET EMC\n'
     const annots = links.map(l => { const id = hold(); parts[l.id].links = [...parts[l.id].links ?? [], [pageIds[p], id]]; return Object.assign(l, { ref: id }) })
     const content = add(await stream(s)); set(pageIds[p], { page: [content, annots, p] }); numbers.push([p, marks])
-    for (const l of annots) set(l.ref, `<</Type/Annot/Subtype/Link/F 4/Border[0 0 0]/Rect[${num(l.x)} ${num(h - l.y - l.k * .25)} ${num(l.x2)} ${num(h - l.y + l.k * .8)}]/Contents ${str(l.href)}/A<</S/URI/URI(${l.href.replace(/[^\x21-\x7e]/gu, encodeURIComponent).replace(/[\\()]/g, '\\$&')})>>/StructParent @${l.ref}@>>`)
+    for (const l of annots) set(l.ref, () => `<</Type/Annot/Subtype/Link/F 4/Border[0 0 0]/Rect[${num(l.x)} ${num(h - l.y - l.k * .25)} ${num(l.x2)} ${num(h - l.y + l.k * .8)}]/Contents ${str(l.href)}/A<</S/URI/URI(${l.href.replace(/[^\x21-\x7e]/gu, encodeURIComponent).replace(/[\\()]/g, '\\$&')})>>/StructParent ${key.get(l.ref)}>>`) // its number is known only at the end
   }
 
   for (const [name, u] of used) {
@@ -69,12 +69,12 @@ export async function toPdf({ pages, w, h, tree, rtl }, fonts, { title = 'Invoic
   const res = `/Resources<</Font<<${[...used.values()].map(u => `/${u.short} ${u.id} 0 R`).join('')}>>${images.size ? `/XObject<<${[...images.values()].map(i => `/I${i} ${i} 0 R`).join('')}>>` : ''}>>`
   for (const id of pageIds) { const [content, annots, p] = objects[id].page; set(id, `<</Type/Page/Parent ${root} 0 R/MediaBox[0 0 ${num(w)} ${num(h)}]${res}/Contents ${content} 0 R/StructParents ${p}/Tabs/S${annots.length ? `/Annots[${annots.map(a => a.ref + ' 0 R').join(' ')}]` : ''}>>`) }
   set(root, `<</Type/Pages/Count ${pages.length}/Kids[${pageIds.map(p => p + ' 0 R').join(' ')}]>>`)
-  set(catalog, `<</Type/Catalog/Pages ${root} 0 R/StructTreeRoot ${struct} 0 R/MarkInfo<</Marked true>>/Lang(${lang})/ViewerPreferences<</DisplayDocTitle true${rtl ? '/Direction/R2L' : ''}>>>>`)
+  set(catalog, `<</Type/Catalog/Pages ${root} 0 R/StructTreeRoot ${struct} 0 R/MarkInfo<</Marked true>>/Lang${str(lang)}/ViewerPreferences<</DisplayDocTitle true${rtl ? '/Direction/R2L' : ''}>>>>`)
   const stamp = now.toISOString().replace(/[-:T]/g, '').slice(0, 14), info = add(`<</Title ${str(title)}/Author ${str(author)}/Creator(Alithm)/CreationDate(D:${stamp}Z)>>`)
 
   const out = []; let at = 0; const push = x => { const b = typeof x === 'string' ? enc.encode(x) : x; out.push(b); at += b.length }, where = []
   push('%PDF-1.7\n'); push(new Uint8Array([37, 226, 227, 207, 211, 10]))
-  for (let i = 1; i < objects.length; i++) { const o = objects[i]; where[i] = at; push(`${i} 0 obj\n`); if (typeof o === 'string') push(o.replace(/@(\d+)@/g, (_, a) => key.get(+a))); else { push(o.dict + '\nstream\n'); push(o.bytes); push('\nendstream') } push('\nendobj\n') }
+  for (let i = 1; i < objects.length; i++) { const o = objects[i]; where[i] = at; push(`${i} 0 obj\n`); if (typeof o === 'function') push(o()); else if (typeof o === 'string') push(o); else { push(o.dict + '\nstream\n'); push(o.bytes); push('\nendstream') } push('\nendobj\n') }
   const xref = at; push(`xref\n0 ${objects.length}\n0000000000 65535 f \n${where.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size ${objects.length}/Root ${catalog} 0 R/Info ${info} 0 R>>\nstartxref\n${xref}\n%%EOF\n`)
   const all = new Uint8Array(at); let p = 0; for (const b of out) { all.set(b, p); p += b.length } return all
 }
