@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fits the smallest phones, 320 pixels wide.
+- The web version has a link to the app for your computer.
+
 ## 0.2.0 (2026-12-28)
 
 - An installed app for Windows, Mac and Linux, next to the one in the browser. It works without internet from the first start.

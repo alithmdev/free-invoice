@@ -182,6 +182,13 @@ dialog .end { margin-left: auto; box-shadow: none }
   .looks { gap: 1rem }
   .steps button { padding-inline: .8rem }
 }
+@media (max-width: 22rem) {
+  #desk { overflow-x: clip }
+  #acts { flex-wrap: wrap } #acts > :last-child { white-space: nowrap }
+  .paper { padding-inline: 1rem }
+  .sum { grid-template-columns: minmax(0, 1fr) 4rem 5.6rem; gap: 0 .5rem }
+  fieldset { min-width: 0 } fieldset input { max-width: 100%; min-width: 0 }
+}
 @page { margin: 0 }
 @media print { html, body { background: #fff; display: block } body > :not(#print) { display: none !important } #print { display: block } #print .page { box-shadow: none; break-after: page; break-inside: avoid } #print .page:last-child { break-after: auto } #print.letter svg { width: 8.5in; height: 10.99in } #print.a4 svg { width: 210mm; height: 296.8mm } }
 @media (forced-colors: active) { .steps [aria-pressed=true] { outline: 2px solid } }
