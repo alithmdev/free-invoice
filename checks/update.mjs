@@ -11,7 +11,7 @@ let port = 9300
 async function open() {
   const p = ++port, app = spawn(exe(), { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${p} --remote-allow-origins=*` } }); let page, ended = false; app.on('exit', () => { ended = true })
   for (let i = 0; i < 120 && !page; i++) { await sleep(500); page = await fetch(`http://127.0.0.1:${p}/json`).then((r) => r.json()).then((l) => l.find((t) => t.type === 'page')).catch(() => null) }
-  if (!page) throw Error('the window never answered')
+  if (!page) { console.log('app ended:', ended, '\n' + shell(`Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '*Free Invoice*' -or $_.Name -like 'msedgewebview2*' } | ForEach-Object { $_.Name + ' ' + $_.CommandLine }; Get-NetTCPConnection -State Listen | Where-Object LocalPort -ge 9222 | Select-Object LocalPort,OwningProcess | Out-String; whoami /groups | Select-String 'Mandatory'`), '\n' + await fetch(`http://127.0.0.1:${p}/json`).then((r) => r.text()).catch((e) => String(e.cause ?? e))); throw Error('the window never answered') }
   const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no }); let id = 0; const wait = new Map(), errors = []
   ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text); wait.get(m.id)?.(m); wait.delete(m.id) }
   const send = (method, params = {}) => new Promise((r) => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })) }); await send('Runtime.enable')
