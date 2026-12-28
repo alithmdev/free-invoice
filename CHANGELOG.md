@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-28)
 
 - Totals: a button by your book shows what you billed, the tax, what has been paid and what is still owed, for each year and month, with every currency on its own. It can be printed and saved as a spreadsheet file.
 - A receipt you write from an invoice now remembers that invoice, so its money is not counted twice. Receipts written before this, or written by themselves, are shown apart and not added in.
