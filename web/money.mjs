@@ -22,8 +22,8 @@ export function part(a, b, c) { const n = BigInt(a) * BigInt(b), d = BigInt(c), 
 /** A whole number of 1/10^places as it is typed: 1234.50. */
 export const plain = (v, places) => { const s = String(Math.abs(v)).padStart(places + 1, '0'); return (v < 0 ? '-' : '') + (places ? s.slice(0, -places) + '.' + s.slice(-places) : s) }
 
-// The fonts have no sign for the shekel, so it is written as ILS.
-export function show(v, currency, lang) { const d = coins(currency); return new Intl.NumberFormat(lang, { style: 'currency', currency, currencyDisplay: currency === 'ILS' ? 'code' : 'symbol', minimumFractionDigits: d, maximumFractionDigits: d }).format(v / 10 ** d).replace(/[\u00a0\u202f]/g, ' ') }
+// The fonts have no sign for the shekel, so it is written as ILS. German writes the baht with a sign they don't have either.
+export function show(v, currency, lang) { const d = coins(currency); return new Intl.NumberFormat(lang, { style: 'currency', currency, currencyDisplay: currency === 'ILS' || (currency === 'THB' && String(lang).startsWith('de')) ? 'code' : 'symbol', minimumFractionDigits: d, maximumFractionDigits: d }).format(v / 10 ** d).replace(/[\u00a0\u202f]/g, ' ') }
 
 /** Everything that is counted on an invoice. */
 export function count(doc, sign = '.') {

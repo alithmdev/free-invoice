@@ -1,9 +1,9 @@
 // Sets an invoice on real pages. The screen, the printer and the PDF all draw this one list.
 // Sizes are points (72 to the inch), measured from the top left corner.
 import { setter } from './lines.mjs'
-import { count, show, coins } from './money.mjs'
-import { state, isDate } from './book.mjs'
-import { paper as words } from './words.mjs'
+import { count, read, show, coins } from './money.mjs'
+import { state, isDate, langOf, named } from './book.mjs'
+import { paper } from './words.mjs'
 
 export const PAPER = { letter: [612, 792], a4: [595.28, 841.89] }
 export const FACES = { text: ['sans', 'viet', 'more'], bold: ['sans-b', 'viet-b', 'more-b'] }
@@ -14,7 +14,15 @@ const light = (h) => [1, 3, 5].reduce((s, i, k) => { const v = parseInt(h.slice(
 export function readable(h) { if (typeof h !== 'string' || !/^#[0-9a-f]{6}$/i.test(h)) return INK; while (1.05 / (light(h) + .05) < 4.5) h = '#' + [1, 3, 5].map((i) => Math.floor(parseInt(h.slice(i, i + 2), 16) * .94).toString(16).padStart(2, '0')).join(''); return h }
 export const longDate = (iso, lang) => { if (!isDate(iso)) return ''; const [y, m, d] = iso.split('-').map(Number); return new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(new Date(y, m - 1, d)) }
 
+const spaced = (s) => s.replace(/[\u00a0\u202f]/g, ' ')
+/** A typed number written the way of a language: 1.5 is 1,5 in German. Anything else stays as typed. */
+const written = (text, lang) => { const v = /^-?[\d.,]+$/.test(text) ? read(text, 3) : null; return v === null ? text : spaced(new Intl.NumberFormat(lang, { maximumFractionDigits: 3 }).format(v / 1000)) }
+/** How dates, numbers and money are written on this sheet. An English one is written the browser's way. */
+export const localeOf = (doc, english = 'en-US') => paper[langOf(doc)].locale ?? english
+
 export function setPages(doc, fonts, { lang = 'en-US', logo = null } = {}) {
+  const words = paper[langOf(doc)], other = !!words.locale
+  lang = localeOf(doc, lang)
   const [w, h] = PAPER[doc.paper] ?? PAPER.letter, set = setter(fonts, FACES), W = words[doc.kind], c = count(doc), color = readable(doc.color), money = (v) => show(v, doc.currency, lang)
   const pages = [[]], tree = [], end = h - M - 16; let y = M, page = 0
   const node = (tag = 'P') => tree.push({ tag }) - 1
@@ -56,7 +64,7 @@ export function setPages(doc, fonts, { lang = 'en-US', logo = null } = {}) {
   head()
   doc.items.forEach((it, k) => {
     if (!it.text.trim() && !it.price.trim()) return
-    const p = c.rows[k], cells = [[lines(it.text.trim() || ' ', wide, 10), M, null], [fit(it.qty.trim() || '1', 44, 10), 0, col.qty], [fit(p.price === null ? '' : money(p.price), 78, 10), 0, col.price], [fit(money(p.sum), 84, 10), 0, col.amount]]
+    const p = c.rows[k], cells = [[lines(it.text.trim() || ' ', wide, 10), M, null], [fit(other ? written(it.qty.trim() || '1', lang) : it.qty.trim() || '1', 44, 10), 0, col.qty], [fit(p.price === null ? '' : money(p.price), 78, 10), 0, col.price], [fit(money(p.sum), 84, 10), 0, col.amount]]
     const many = Math.max(...cells.map(([l]) => l.length)); if (y + Math.min(many * 14 + 11, 200) > end) { next(); head() }
     const id = node(); let row = y + 16
     for (let i = 0; i < many; i++, row += 14) { if (row > end) { next(); head(); row = y + 16 } for (const [l, x, right] of cells) if (l[i]) put(id, l[i], x, row, right) }
@@ -65,9 +73,9 @@ export function setPages(doc, fonts, { lang = 'en-US', logo = null } = {}) {
   y += 12
 
   // What it adds up to. Stays together on one page.
-  const percent = (s) => s.trim().replace(/\s*%$/, '') + '%'
+  const percent = (s) => { const t = s.trim().replace(/\s*%$/, ''), v = other ? read(t, 3) : null; return v === null ? t + '%' : spaced(new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 3 }).format(v / 100000)) }
   const sums = []; const plain = c.cut || c.tax || c.extra; if (plain) sums.push([words.sub, money(c.sum)])
-  if (c.cut) sums.push([/%/.test(doc.discount) ? `${words.discount} (${percent(doc.discount)})` : words.discount, '-' + money(c.cut)]); if (c.extra) sums.push([doc.extraName.trim() || words.extra, money(c.extra)]); if (c.tax) sums.push([`${doc.taxName.trim() || words.tax} (${percent(doc.taxRate)})`, money(c.tax)])
+  if (c.cut) sums.push([/%/.test(doc.discount) ? `${words.discount} (${percent(doc.discount)})` : words.discount, '-' + money(c.cut)]); if (c.extra) sums.push([named(doc, 'extraName').trim() || words.extra, money(c.extra)]); if (c.tax) sums.push([`${named(doc, 'taxName').trim() || words.tax} (${percent(doc.taxRate)})`, money(c.tax)])
   const settled = doc.kind === 'invoice' && c.paid !== 0; if (settled) sums.push([words.total, money(c.total)], [words.paid, '-' + money(c.paid)])
   // A long name of a tax or a cost goes on to more lines beside its amount.
   const rows = sums.map(([a, b]) => { const value = fit(b, 130, 10); return [lines(a, 196 - value[0].w, 10, 'text', SOFT), value] })
@@ -79,7 +87,7 @@ export function setPages(doc, fonts, { lang = 'en-US', logo = null } = {}) {
   { const id = node('H2'), [label] = fit(settled ? words.due : W.total, 90, 11, 'bold', '#ffffff'), [big] = fit(money(settled ? c.due : c.total), 198 - label.w, 14, 'bold', '#ffffff'); put(id, label, X + 12, y + 19.5); put(id, big, 0, y + 20.2, w - M - 12) }
   y += 30
   if (state(doc) === 'paid') { // the stamp
-    const t = lines(doc.paidOn ? `${words.stamp} ${longDate(doc.paidOn, lang)}` : words.stamp, 220, 12, 'bold', '#b3261e')[0], bw = t.w + 22; for (const [a, b, e, f] of [[0, 0, bw, 1.6], [0, 24.4, bw, 1.6], [0, 0, 1.6, 26], [bw - 1.6, 0, 1.6, 26]]) box(M + a, y - 28 + b, e, f, '#b3261e'); put(node(), t, M + 11, y - 10.6)
+    const stamp = words[doc.kind].stamp ?? words.stamp, t = fit(doc.paidOn ? `${stamp} ${longDate(doc.paidOn, lang)}` : stamp, 220, 12, 'bold', '#b3261e')[0], bw = t.w + 22; for (const [a, b, e, f] of [[0, 0, bw, 1.6], [0, 24.4, bw, 1.6], [0, 0, 1.6, 26], [bw - 1.6, 0, 1.6, 26]]) box(M + a, y - 28 + b, e, f, '#b3261e'); put(node(), t, M + 11, y - 10.6)
   }
   y += 22
   for (const [title, text] of [[words.pay, doc.kind === 'invoice' && !(settled && c.due <= 0) ? doc.pay : ''], [words.note, doc.note]]) if (text && text.trim()) { if (y + 44 > end) next(); flow(title, M, w - 2 * M, 9, { ink: SOFT, tag: 'H2' }); y += 1; flow(text.trim(), M, w - 2 * M, 10); y += 12 }
@@ -93,4 +101,6 @@ export function svg(p, i, label) {
   return `<svg viewBox="0 0 ${p.w} ${p.h}" role="img" aria-label="${esc(label)}">` + p.pages[i].map((t) => t.img ? `<image x="${n(t.x)}" y="${n(t.y)}" width="${n(t.w)}" height="${n(t.h)}" href="${esc(t.img.url)}"/>` : t.box ? `<rect x="${n(t.x)}" y="${n(t.y)}" width="${n(t.w)}" height="${n(t.h)}" fill="${esc(t.color)}"/>` : `<text x="${n(t.x)}" y="${n(t.y)}" font-family="r-${esc(t.font)}" font-size="${n(t.size)}" fill="${esc(t.color)}" xml:space="preserve"${t.rtl ? ' direction="rtl" text-anchor="end" unicode-bidi="bidi-override"' : ''}>${esc(t.text)}</text>`).join('') + '</svg>'
 }
 /** "INV-0001 Willow Cafe", safe as a file name on every computer. */
-export const fileName = (doc) => `${doc.no} ${doc.to.trim().split('\n')[0]}`.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90).replace(/[. ]+$/, '') || doc.kind
+export const fileName = (doc) => `${doc.no} ${doc.to.trim().split('\n')[0]}`.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90).replace(/[. ]+$/, '') || (paper[langOf(doc)].locale ? paper[langOf(doc)][doc.kind].title : doc.kind)
+/** What the PDF says about itself. */
+export const pdfInfo = (doc) => ({ title: `${paper[langOf(doc)][doc.kind].title} ${doc.no}`, author: doc.from.trim().split('\n')[0], lang: langOf(doc) })

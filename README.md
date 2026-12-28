@@ -13,6 +13,7 @@ Write an invoice, save it as a PDF, and see at a glance who still owes you. Esti
 - **Remembers for you**: your details, your customers, the lines you used before, and the next number.
 - **Estimates become invoices**, and paid invoices become receipts, with one click.
 - **A clean PDF** with your logo and color, on US Letter or A4, with text that can be copied and searched. Or print it, or share it from your phone.
+- The paper itself can be in English, Spanish, French or German. The app stays in English.
 - Every currency. Names with Polish, Vietnamese, Greek or Cyrillic letters.
 - **A list for a spreadsheet** (CSV) with dates, tax and what is still open.
 - Works without internet after the first visit, and can be installed: in Chrome or Edge use the install button in the address bar, on an iPhone use Share, then Add to Home Screen.
@@ -26,7 +27,7 @@ Write an invoice, save it as a PDF, and see at a glance who still owes you. Esti
 - It doesn't send email and doesn't take payments. Save or share the PDF, and write how you want to be paid on the invoice.
 - One tax rate for each invoice. You can leave single lines out of it.
 - It doesn't know the tax rules where you live. Check what an invoice needs there.
-- The words on the invoice are in English for now. Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and Korean letters can't be put in the PDF yet, and the app tells you so.
+- What you type is printed as you typed it, not translated. Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and Korean letters can't be put in the PDF yet, and the app tells you so.
 
 Something wrong or missing? [Tell us](https://github.com/alithmdev/free-invoice/issues).
 

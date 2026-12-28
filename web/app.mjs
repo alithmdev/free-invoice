@@ -2,7 +2,7 @@ import W, { paper as P } from './words.mjs'
 import * as B from './book.mjs'
 import * as db from './db.mjs'
 import { count, show, coins } from './money.mjs'
-import { setPages, svg, fileName, longDate } from './sheet.mjs'
+import { setPages, svg, fileName, longDate, localeOf, pdfInfo } from './sheet.mjs'
 import { toPdf } from './pdf.mjs'
 import { openFont } from './sfnt.mjs'
 import { give, forComputer, unsaved } from './give.mjs'
@@ -20,7 +20,7 @@ const LEFT = 'free-invoice-left ', TAB = LEFT + Math.random().toString(36).slice
 const tell = 'BroadcastChannel' in window ? new BroadcastChannel('free-invoice') : null
 
 function say(text, { bad = false, act = null } = {}) { const s = $('said'); s.replaceChildren(...[text && el('span', { textContent: text }), act && button(act[0], () => { say(''); act[1]() })].filter(Boolean)); s.className = text ? (bad ? 'on bad' : 'on') : ''; clearTimeout(hush); if (text) hush = setTimeout(() => say(''), bad || act ? 12000 : 5000) }
-const money = (v, d = doc) => show(v, d.currency, LANG), days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5)
+const money = (v) => show(v, doc.currency, localeOf(doc, LANG)), days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5)
 
 // ---- keeping
 // One way in and out of the browser's storage, for one window or several. `docs` is what is stored, plus what this window has not stored yet (`pending`).
@@ -161,33 +161,37 @@ const grow = (t) => { if (CSS.supports('field-sizing', 'content')) return; t.sty
 const number = { inputMode: 'decimal', maxLength: B.MOST.short }
 const full = () => doc.items.length >= B.MOST.lines && (say(W.manyLines, { bad: true }), true)
 function drawPad() {
-  const known = B.people(docs).filter((p) => p !== doc.to.trim()).slice(0, 60), W2 = P[doc.kind]
+  const known = B.people(docs).filter((p) => p !== doc.to.trim()).slice(0, 60), lang = B.langOf(doc), words = P[lang], W2 = words[doc.kind]
+  // Words that are printed on the paper say their language, for a screen reader.
+  const printed = (tag, text, set = {}) => el(tag, { textContent: text, lang, ...set })
+  const name = (key, hint) => field(key, hint, { value: B.named(doc, key), oninput: (e) => { doc[key] = e.target.value; doc[key === 'taxName' ? 'ownTax' : 'ownExtra'] = true; sums(); changed() } })
   const paper = el('section', { className: 'paper', ariaLabel: W.kinds[doc.kind] },
     el('div', { className: 'top' },
       el('div', { className: 'mine' }, el('div', { className: 'logo' }, doc.logo ? el('img', { src: doc.logo, alt: '' }) : null, button(doc.logo ? W.noLogo : W.logo, () => { const d = doc; if (d.logo) { d.logo = null; changed(); drawPad() } else pick('image/*', (f) => takeLogo(f, d)) }, { className: 'link' })), area('from', W.from)),
-      el('div', { className: 'what' }, el('h2', { textContent: W2.title }), field('no', W.no, { className: 'serial', maxLength: B.MOST.short, oninput: (e) => { doc.no = e.target.value; auto.delete(doc.id); twice(); changed() } }), el('p', { id: 'twice', className: 'oops', role: 'alert' }))),
+      el('div', { className: 'what' }, printed('h2', W2.title), field('no', W.no, { className: 'serial', maxLength: B.MOST.short, oninput: (e) => { doc.no = e.target.value; auto.delete(doc.id); twice(); changed() } }), el('p', { id: 'twice', className: 'oops', role: 'alert' }))),
     el('div', { className: 'who' },
-      el('div', {}, el('label', { htmlFor: 'to', textContent: W2.to }), known.length ? el('select', { id: 'known', ariaLabel: W.known, onchange: (e) => { if (!e.target.value) return; doc.to = known[+e.target.value]; $('to').value = doc.to; grow($('to')); e.target.value = ''; changed() } }, el('option', { value: '', textContent: W.known }), ...known.map((p, i) => el('option', { value: i, textContent: p.split('\n')[0] }))) : null, area('to', W.to)),
-      el('div', { className: 'dates' }, el('label', { htmlFor: 'date', textContent: W2.date }), field('date', W.date, { type: 'date' }), ...(W2.due ? [el('label', { htmlFor: 'due', textContent: W2.due }), field('due', W2.due, { type: 'date' })] : []))),
-    el('div', { className: 'head', ariaHidden: 'true' }, el('span', { textContent: P.item }), el('span', { textContent: P.qty }), el('span', { textContent: P.price }), el('span', { textContent: P.amount })),
+      el('div', {}, printed('label', W2.to, { htmlFor: 'to' }), known.length ? el('select', { id: 'known', ariaLabel: W.known, onchange: (e) => { if (!e.target.value) return; doc.to = known[+e.target.value]; $('to').value = doc.to; grow($('to')); e.target.value = ''; changed() } }, el('option', { value: '', textContent: W.known }), ...known.map((p, i) => el('option', { value: i, textContent: p.split('\n')[0] }))) : null, area('to', W.to)),
+      el('div', { className: 'dates' }, printed('label', W2.date, { htmlFor: 'date' }), field('date', W2.date, { type: 'date', lang }), ...(W2.due ? [printed('label', W2.due, { htmlFor: 'due' }), field('due', W2.due, { type: 'date', lang })] : []))),
+    el('div', { className: 'head', ariaHidden: 'true', lang }, ...['item', 'qty', 'price', 'amount'].map((k) => el('span', { textContent: words[k] }))),
     el('ol', { id: 'lines' }), el('div', { className: 'under' }, button(W.add, () => { if (full()) return; doc.items.push(B.line()); lines(); $('lines').lastChild.querySelector('textarea').focus(); changed() }, { id: 'add' }), el('div', { id: 'again' })),
-    el('div', { className: 'settle' }, el('span', { className: 'stamp', ariaHidden: 'true' }), el('div', { className: 'sums' },
-      row(el('span', { textContent: W.sub }), el('output', { id: 'o-sum' })),
-      row(el('label', { htmlFor: 'discount', textContent: W.discount }), field('discount', W.discountHint, { ariaLabel: W.discount, maxLength: B.MOST.short }), el('output', { id: 'o-cut' })),
-      row(field('extraName', W.extra), field('extra', W.zero, { ariaLabel: W.extraSum, ...number }), el('output', { id: 'o-extra' })),
-      row(field('taxName', W.tax), field('taxRate', W.rateHint, { ariaLabel: W.rate, ...number, onchange: (e) => { if (/\d\s*$/.test(doc.taxRate)) { doc.taxRate = e.target.value = doc.taxRate.trim() + '%'; changed() } } }), el('output', { id: 'o-tax' })),
-      row(el('b', { textContent: W2.total }), el('output', { id: 'o-total' })),
-      ...(doc.kind === 'invoice' ? [row(el('label', { htmlFor: 'paid', textContent: W.paid }), field('paid', W.zero, { ariaLabel: W.paid, ...number, value: doc[paidAt()], oninput: (e) => { const k = paidAt(); doc[k] = e.target.value || (k === 'got' ? '0' : ''); sums(); changed() } }), el('output', { id: 'o-paid' })), row(el('b', { textContent: W.left }), el('output', { id: 'o-due' }))] : []))),
+    el('div', { className: 'settle' }, el('span', { className: 'stamp', ariaHidden: 'true', lang }), el('div', { className: 'sums' },
+      row(printed('span', words.sub), el('output', { id: 'o-sum' })),
+      row(printed('label', words.discount, { htmlFor: 'discount' }), field('discount', W.discountHint, { ariaLabel: words.discount, lang, maxLength: B.MOST.short }), el('output', { id: 'o-cut' })),
+      row(name('extraName', W.extra), field('extra', W.zero, { ariaLabel: W.extraSum, ...number }), el('output', { id: 'o-extra' })),
+      row(name('taxName', W.tax), field('taxRate', W.rateHint, { ariaLabel: W.rate, ...number, onchange: (e) => { if (/\d\s*$/.test(doc.taxRate)) { doc.taxRate = e.target.value = doc.taxRate.trim() + '%'; changed() } } }), el('output', { id: 'o-tax' })),
+      row(printed('b', W2.total), el('output', { id: 'o-total' })),
+      ...(doc.kind === 'invoice' ? [row(printed('label', words.paid, { htmlFor: 'paid' }), field('paid', W.zero, { ariaLabel: words.paid, lang, ...number, value: doc[paidAt()], oninput: (e) => { const k = paidAt(); doc[k] = e.target.value || (k === 'got' ? '0' : ''); sums(); changed() } }), el('output', { id: 'o-paid' })), row(printed('b', words.due), el('output', { id: 'o-due' }))] : []))),
     el('div', { className: 'foot' }, doc.kind === 'invoice' ? area('pay', W.pay) : null, area('note', W.note)))
   const looks = el('div', { className: 'looks' },
     el('fieldset', {}, el('legend', { textContent: W.color }), ...COLORS.map((c) => { const i = el('input', { type: 'radio', name: 'color', value: c, checked: c === doc.color, ariaLabel: c, onchange: () => { doc.color = c; dress(); changed() } }); i.style.setProperty('--c', c); return i }), el('input', { type: 'color', value: doc.color, ariaLabel: W.color, oninput: (e) => { doc.color = e.target.value; dress(); changed() } })),
     el('label', {}, W.currency, el('select', { id: 'currency', onchange: (e) => { doc.currency = e.target.value; sums(); changed() } }, ...CURRENCIES.map((c) => el('option', { value: c, textContent: `${c}, ${nameOf.of(c)}`, selected: c === doc.currency })))),
+    el('label', {}, W.language, el('select', { id: 'language', onchange: (e) => { doc.language = e.target.value; changed(); drawPad(); $('language').focus({ preventScroll: true }) } }, ...Object.entries(P).map(([k, v]) => el('option', { value: k, lang: k, textContent: v.name, selected: k === lang })))),
     el('label', {}, W.paper, el('select', { id: 'paper', onchange: (e) => { doc.paper = e.target.value; changed() } }, ...['letter', 'a4'].map((p) => el('option', { value: p, textContent: W[p], selected: p === doc.paper })))), el('div', { id: 'more' }))
   $('pad').replaceChildren(el('div', { className: 'stack' }, el('i', { className: 'under-2' }), el('i', { className: 'under-1' }), paper), looks); lines(); dress(); twice(); drawActs(); $('pad').querySelectorAll('textarea').forEach(grow)
 }
 const row = (...k) => el('div', { className: 'sum' }, ...k)
 const twice = () => { $('twice').textContent = doc.no.trim() && docs.some((d) => d.id !== doc.id && d.kind === doc.kind && d.no.trim() === doc.no.trim()) ? W.taken(doc.no.trim()) : '' }
-function dress() { const p = $('pad'); p.className = B.state(doc) === 'late' ? 'sent' : B.state(doc); p.style.setProperty('--ink', doc.color); const s = p.querySelector('.paper:not(.gone) .stamp'); s.replaceChildren(P.stamp, doc.paidOn ? el('small', { textContent: longDate(doc.paidOn, LANG) }) : '') }
+function dress() { const p = $('pad'); p.className = B.state(doc) === 'late' ? 'sent' : B.state(doc); p.style.setProperty('--ink', doc.color); const s = p.querySelector('.paper:not(.gone) .stamp'); const w = P[B.langOf(doc)]; s.replaceChildren(w[doc.kind].stamp ?? w.stamp, doc.paidOn ? el('small', { textContent: longDate(doc.paidOn, localeOf(doc, LANG)) }) : '') }
 /** One place up or down. The cursor stays on the button of the moved line, or on the other one at the end of the list. */
 function move(k, by) {
   const [it] = doc.items.splice(k, 1); doc.items.splice(k + by, 0, it); lines(); changed()
@@ -231,7 +235,7 @@ async function make(d) {
     logo = { w, h, url, bytes: Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0)) }
   } catch (e) { console.warn(e) }
   let s = setPages(d, fonts, { lang: LANG, logo }); for (let i = 0; s.want.length && i < 4; i++) { await Promise.all(s.want.map(font)); s = setPages(d, fonts, { lang: LANG, logo }) }
-  return { s, bytes: await toPdf(s, fonts, { title: `${W.kinds[d.kind]} ${d.no}`, author: d.from.trim().split('\n')[0] }) }
+  return { s, bytes: await toPdf(s, fonts, pdfInfo(d)) }
 }
 async function openView() {
   const d = doc; await keep() // the number is final once it is stored

@@ -1,11 +1,16 @@
 // The book: all invoices, estimates and receipts, and what can be done with them.
 import { count, read, plain, coins } from './money.mjs'
-import W from './words.mjs'
+import W, { paper } from './words.mjs'
 let last = 0
 export const newId = () => Date.now().toString(36) + (++last).toString(36)
 export const KINDS = ['invoice', 'estimate', 'receipt'], STATES = ['draft', 'sent', 'paid']
 /** How large one sheet can be. The editor stops there, and a copy that holds more is refused, never cut short. */
 export const MOST = { lines: 2000, text: 100000, short: 1000, logo: 4e6 }
+/** The language a sheet is printed in. Without one, or with one this version doesn't have, it is English. */
+export const langOf = (d) => (Object.hasOwn(paper, d.language) ? d.language : 'en')
+const FIRST = { taxName: ['Tax', 'tax', 'ownTax'], extraName: ['Shipping', 'extra', 'ownExtra'] }
+/** The name of the tax or the extra cost. "Tax" and "Shipping" that nobody typed are said in the language of the paper. A typed name stays. */
+export function named(doc, key) { const [first, word, own] = FIRST[key]; return doc[key] === first && !doc[own] ? paper[langOf(doc)][word] : doc[key] }
 export const line = () => ({ text: '', qty: '1', price: '', tax: true })
 const day = (d) => { const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` }
 export const today = () => day(new Date())
@@ -20,8 +25,8 @@ export function nextNo(docs, kind) {
 }
 /** A new sheet. Your own details, tax and payment lines come from the newest one. */
 export function fresh(docs, kind, set = {}, date = today()) {
-  const old = [...docs].sort((a, b) => b.made - a.made)[0], keep = old ? { from: old.from, taxName: old.taxName, taxRate: old.taxRate, currency: old.currency, pay: old.pay, note: old.note, color: old.color, logo: old.logo, paper: old.paper } : {}
-  return { id: newId(), made: Date.now() + last / 1000, edited: 0, kind, no: nextNo(docs, kind), date, due: later(date, 30), from: '', to: '', items: [line()], discount: '', taxName: 'Tax', taxRate: '', extraName: 'Shipping', extra: '', paid: '', got: '', status: 'draft', paidOn: '', note: '', pay: '', paper: 'letter', currency: 'USD', color: '#27318b', logo: null, ...keep, ...set }
+  const old = [...docs].sort((a, b) => b.made - a.made)[0], keep = old ? { from: old.from, taxName: old.taxName, taxRate: old.taxRate, currency: old.currency, pay: old.pay, note: old.note, color: old.color, logo: old.logo, paper: old.paper, language: langOf(old), ...(old.ownTax && { ownTax: true }) } : {}
+  return { id: newId(), made: Date.now() + last / 1000, edited: 0, kind, no: nextNo(docs, kind), date, due: later(date, 30), from: '', to: '', items: [line()], discount: '', taxName: 'Tax', taxRate: '', extraName: 'Shipping', extra: '', paid: '', got: '', status: 'draft', paidOn: '', note: '', pay: '', paper: 'letter', language: 'en', currency: 'USD', color: '#27318b', logo: null, ...keep, ...set }
 }
 export function again(docs, doc, kind = doc.kind) {
   const d = { ...structuredClone(doc), id: newId(), made: Date.now() + last / 1000, kind, no: nextNo(docs, kind), date: today(), due: later(today(), 30), status: 'draft', paid: '', got: '', paidOn: '' }
@@ -102,6 +107,8 @@ export function clean(d) {
   // The wrong currency would change what every amount means, so it is not guessed.
   const currency = d.currency === undefined ? 'USD' : matches(d.currency, /^[A-Z]{3}$/) ? d.currency : odd()
   Object.assign(f, { id: id(d.id) ? d.id : f.id, made: Number.isFinite(d.made) ? d.made : 0, edited: Number.isFinite(d.edited) ? d.edited : 0, date: iso(d.date), due: iso(d.due), paidOn: iso(d.paidOn), paper: d.paper === 'a4' ? 'a4' : 'letter', status: STATES.includes(d.status) ? d.status : 'draft', currency, color: matches(d.color, /^#[0-9a-f]{6}$/i) ? d.color : f.color, logo: matches(d.logo, /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/) && d.logo.length < MOST.logo ? d.logo : null })
+  if (matches(d.language, /^[a-z]{2}$/)) f.language = d.language // one this version doesn't have is kept, and printed in English
+  for (const k of ['ownTax', 'ownExtra']) if (d[k] === true) f[k] = true
   const items = d.items ?? []
   if (!Array.isArray(items) || items.length > MOST.lines) odd()
   f.items = items.filter((i) => i !== null).map((i) => (typeof i === 'object' && !Array.isArray(i) && (i.tax === undefined || typeof i.tax === 'boolean') ? { text: text(i.text), qty: text(i.qty, MOST.short), price: text(i.price, MOST.short), tax: i.tax !== false } : odd())); if (!f.items.length) f.items = [line()]

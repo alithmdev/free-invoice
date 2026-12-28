@@ -208,8 +208,9 @@ dialog .end { margin-left: auto; box-shadow: none }
 }
 @media (max-width: 40rem) {
   .top, .who { grid-template-columns: minmax(0, 1fr); gap: .75rem }
-  .what { order: -1; display: grid; grid-template-columns: auto 1fr; align-items: center }
-  .what .oops { grid-column: 1 / -1 }
+  .what { order: -1; display: flex; flex-wrap: wrap; align-items: center }
+  .what .serial { flex: 1 1 7rem } /* goes under a long title instead of being cut */
+  .what .oops { flex-basis: 100% }
   .what h2 { font-size: 1.9rem }
   .head { grid-template-columns: 4rem 1fr 1fr 2rem; gap: 0 .9rem; margin-top: 1.25rem }
   .head span:first-child { display: none }
@@ -218,7 +219,12 @@ dialog .end { margin-left: auto; box-shadow: none }
   #lines .x { grid-column: 4 }
   #lines .tax { grid-column: 1 }
   .move { grid-row: 3 }
-  .sum { grid-template-columns: 1fr 5rem 7rem; gap: 0 .8rem }
+  /* A long word takes a second line, and a sum that doesn't fit beside it goes under it, so nothing is cut. */
+  .sum { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: .8rem }
+  .sum > :first-child { flex: 1 1 0; min-width: min-content }
+  .sum > input:first-child { flex-basis: 6rem; min-width: 0 }
+  .paper .sum input:not(:first-child) { flex: 0 0 5.8rem }
+  .sum output { min-width: 7rem; margin-left: auto }
   .stamp { position: static; width: max-content; margin: 0 0 1rem auto; font-size: 1.8rem; transform: rotate(-5deg) }
   .looks { gap: 1rem }
   #totals { padding: 1rem; max-width: calc(100vw - 1rem) }
@@ -227,7 +233,11 @@ dialog .end { margin-left: auto; box-shadow: none }
 @media (max-width: 22rem) {
   #acts { flex-wrap: wrap } #acts > :last-child { white-space: nowrap }
   .paper { padding-inline: 1rem }
-  .sum { grid-template-columns: minmax(0, 1fr) 4rem 5.6rem; gap: 0 .5rem }
+  .head, #lines li { grid-template-columns: 4rem 1fr 1.4fr 2rem; gap: 0 .5rem } /* "135,00 $" stays on one line */
+  .sum { column-gap: .5rem }
+  .sum > input:first-child { flex-basis: 5rem }
+  .paper .sum input:not(:first-child) { flex-basis: 4rem }
+  .sum output { min-width: 5.6rem }
   fieldset { min-width: 0 } fieldset input { max-width: 100%; min-width: 0 }
 }
 @page { margin: 0 }

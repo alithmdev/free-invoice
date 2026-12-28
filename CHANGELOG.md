@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The invoice, estimate or receipt itself can be printed in Spanish, French or German. Choose "Language of the paper" below the sheet. The app stays in English.
+- The language is saved with each sheet, and a new sheet takes the one you used last. Dates, numbers and money are written the way of that language, in the currency you chose.
+- "Tax" and "Shipping" follow the language until you type your own word.
 - On a phone the page is no longer wider than the screen, not even while a sheet is torn off.
 
 ## 0.4.0 (2026-12-28)

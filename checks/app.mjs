@@ -231,4 +231,70 @@ async function parts(p, q) {
     ok('the page is not wider than the phone', (await m.js(`document.documentElement.scrollWidth`)) <= 320, await m.js(`document.documentElement.scrollWidth`))
     await m.close()
   })
+  // ---- the language of the paper
+  const pickLang = (page, v) => page.js(`(()=>{const s=document.querySelector('#language');s.focus();s.value=${JSON.stringify(v)};s.dispatchEvent(new Event('change'))})()`)
+  const words = (page) => page.js(`(()=>{const t=s=>[...document.querySelectorAll(s)].map(e=>e.textContent).join(',');return [t('.paper h2'),t('.who label'),t('.head span'),t('.sum > span, .sum > label, .sum > b'),document.querySelector('#taxName').value,document.querySelector('#extraName').value].join(' | ')})()`)
+  const viewText = async (page) => { await press(page, 'See the PDF'); await page.until(`document.querySelector('#view[open] svg')`); return page.js(`[...document.querySelectorAll('#view svg text')].map(t=>t.textContent).join(' | ')`) }
+  const saved = async (page) => { await page.js(`window.given=[]`); await press(page, 'Save PDF'); const f = await given(page, '.pdf'); return { name: f.name, pdf: Buffer.from(f.bytes).toString('latin1') } }
+  await part('paper languages', [sheet(1, 'Ada', { taxRate: '8.25%', extra: '5' })], async () => {
+    ok('languages: an old sheet is English', (await value(p, '#language')) === 'en' && (await p.js(`[...document.querySelectorAll('#language option')].map(o=>o.textContent).join()`)) === 'English,Español,Français,Deutsch', await value(p, '#language'))
+    await pickLang(p, 'de'); await sleep(900)
+    const de = 'Rechnung | Rechnung an,Datum,Fällig am | Beschreibung,Menge,Preis,Betrag | Zwischensumme,Rabatt,Gesamt,Bereits bezahlt,Noch offen | Steuer | Versand'
+    ok('languages: the sheet shows the printed words', (await words(p)) === de, await words(p))
+    ok('languages: they say their language, buttons stay English', await p.js(`['.paper h2','.who label','.head','.sum label','.stamp','#due'].every(s=>document.querySelector(s).lang==='de') && document.querySelector('#add').textContent==='Add a line' && !document.querySelector('#add').closest('[lang="de"]') && document.activeElement.id==='language'`))
+    ok('languages: sums are written the German way', (await out(p, '#o-total')) === '113,25 $', await out(p, '#o-total'))
+    ok('languages: saved with the sheet', (await stored())[0].language === 'de', (await stored())[0].language)
+    await press(p, 'New invoice'); ok('languages: a new sheet takes the language of the last one', (await value(p, '#language')) === 'de' && (await value(p, '#taxName')) === 'Steuer', [await value(p, '#language'), await value(p, '#taxName')])
+    await type(p, '#to', 'Bea'); await line(p, 1, 'Gartenarbeit', '1.5', '1200'); await type(p, '#taxName', 'MwSt'); await type(p, '#taxRate', '19'); await type(p, '#extra', '7'); await pickLang(p, 'fr')
+    ok('languages: a typed name stays, a default follows the language', (await value(p, '#taxName')) === 'MwSt' && (await value(p, '#extraName')) === 'Livraison', [await value(p, '#taxName'), await value(p, '#extraName')])
+    await pickLang(p, 'de'); const t = await viewText(p), f = await saved(p); await press(p, 'Close')
+    ok('languages: the PDF is in German', ['Rechnung', 'MwSt (19 %)', 'Versand', '1,5', '1.200,00 $'].every((w) => t.includes(w)) && !/Invoice|Bill to/.test(t), t)
+    ok('languages: the PDF says so', f.pdf.includes('/Lang(de)') && f.pdf.includes('/Title (Rechnung INV-0002)') && f.name === 'INV-0002 Bea.pdf', f.name)
+    await press(p, 'Estimate'); await pickLang(p, 'es'); await type(p, '#to', 'Cleo'); await line(p, 1, 'Plan', '1', '10'); const langs = []
+    for (const b of ['Make it an invoice', 'Copy this']) { await press(p, b); await sleep(200); langs.push(await value(p, '#language')) }
+    await press(p, 'Paid'); await sleep(900); await press(p, 'Write a receipt'); await sleep(900); langs.push(await value(p, '#language'))
+    ok('languages: estimate to invoice, a copy and a receipt keep it', langs.join() === 'es,es,es' && (await p.js(`document.querySelector('.paper h2').textContent`)) === 'Recibo', langs)
+    await p.js(`window.given=[]`); await press(p, 'Keep your book safe'); await p.until(`document.querySelector('#keep[open]')`); await press(p, 'Save a copy'); const copy = JSON.parse(Buffer.from((await given(p, '.json')).bytes).toString())
+    copy.docs.push({ ...copy.docs[0], id: 'unknownlang', no: 'X-9', to: 'Dora', language: 'it', made: 9e12, edited: 9e12 }); fs.writeFileSync(path.join(S, 'languages.json'), JSON.stringify(copy))
+    await setup([]); await p.js(`document.querySelector('#safe').hidden=false`); await press(p, 'Keep your book safe'); await p.js(`document.querySelector('#file').click=()=>{}`); await press(p, 'Open a copy'); await file(p, path.join(S, 'languages.json')); await p.until(`document.querySelector('#to').value==='Dora'`)
+    const all = await stored(), got = all.map((d) => d.language).sort().join(); ok('languages: a copy of the book keeps them', got === 'de,de,es,es,es,es,it', got)
+    ok('languages: an unknown one shows and prints as English', (await value(p, '#language')) === 'en' && (await p.js(`document.querySelector('.paper h2').textContent`)) !== '' && /Invoice|Receipt|Estimate/.test(await p.js(`document.querySelector('.paper h2').textContent`)))
+  })
+  await part('every currency in every language', [sheet(1, 'Ada')], async () => {
+    const lost = await p.js(`(async()=>{const [{setPages},{openFont},B]=await Promise.all(['./sheet.mjs','./sfnt.mjs','./book.mjs'].map(f=>import(f))),fonts={};for(const n of ['sans','sans-b','viet','viet-b','more','more-b'])fonts[n]=openFont(new Uint8Array(await (await fetch('fonts/'+n+'.ttf')).arrayBuffer()),n);const bad=[];for(const language of ['en','es','fr','de'])for(const currency of Intl.supportedValuesOf('currency')){const s=setPages({...B.fresh([],'invoice'),language,currency,items:[{...B.line(),text:'a',price:'1'}]},fonts);if(s.lost.length)bad.push(language+' '+currency+' '+s.lost.join(''))}return bad.join()})()`)
+    ok('languages: every currency sign can be written', lost === '', lost)
+  })
+  // Six lines, a tax, a discount and part paid, for the pictures; the other has sums over a million.
+  const six = (rows) => rows.map(([text, qty, price]) => ({ text, qty, price, tax: true }))
+  const shown = (language, o) => sheet(1, 'Willow Cafe\n4 Mill Lane\nWillow Bay', { language, from: 'Pine Row Gardens\n12 Pine Row, Willow Bay\nhello@example.com', date: '2026-09-28', due: '2026-10-28', paidOn: '', taxRate: '8.25%', discount: '10%', extra: '25', paid: '200', color: '#0f6b4f', ...o })
+  const TEXTS = { es: ['Poda de seto', 'Plantas para la terraza', 'Macetas de barro', 'Cuidado del césped', 'Retirada de restos', 'Jardineras plantadas', 'Cheque o transferencia bancaria.', 'Gracias por su confianza.'], fr: ['Taille de haie', 'Plantes pour la terrasse', 'Pots en terre cuite', 'Entretien de la pelouse', 'Enlèvement des déchets', 'Jardinières plantées', 'Chèque ou virement bancaire.', 'Merci de votre confiance.'], de: ['Heckenschnitt, vorne und hinten', 'Pflanzen für die Terrasse', 'Terrakottatöpfe', 'Rasenpflege', 'Entsorgung der Gartenabfälle', 'Bepflanzte Blumenkästen', 'Scheck oder Überweisung.', 'Vielen Dank für Ihren Auftrag.'] }
+  const usual = (language) => { const t = TEXTS[language]; return shown(language, { items: six([[t[0], '3', '45'], [t[1], '12', '8.50'], [t[2], '4', '32'], [t[3], '1.5', '65'], [t[4], '1', '40'], [t[5], '6', '58']]), pay: t[6], note: t[7] }) }
+  const million = (language, o = {}) => ({ ...usual(language), items: six([[TEXTS[language][0], '1000', '1234.56'], [TEXTS[language][4], '2', '4999999.99']]), extra: '1234567.89', paid: '2500000', ...o })
+  const paperShot = async (name, s) => {
+    await part('picture of ' + name, [s], async () => {
+      const z = await b.page(612, 792, { scale: 2, awake: true }); await z.open(at); await z.until(ready); await press(z, 'See the PDF'); await z.until(`document.querySelector('#view[open] svg')`)
+      await z.js(`(()=>{const page=document.querySelector('#view .page');document.querySelector('#view').close();document.documentElement.style.overflow='hidden';Object.assign(page.style,{position:'fixed',left:0,top:0,width:'612px',margin:0,zIndex:99,background:'#fff',boxShadow:'none',borderRadius:0});document.body.append(page);return document.fonts.ready.then(()=>1)})()`); await sleep(500); await z.shot(`${S}/${name}.jpg`); await z.close(); ok('picture of ' + name, true)
+    })
+  }
+  for (const l of ['es', 'fr', 'de']) await paperShot('paper-' + l, usual(l))
+  await paperShot('paper-de-million', million('de'))
+  // Does the sheet itself hold the long words and the large sums? Nothing sticks out, no word or number is cut, no two sit on each other.
+  // (A number typed longer than its box scrolls inside it, in every language. Fields lie a few dots into the room around them on purpose.)
+  // The wait is for the stamp to land.
+  const cut = `(()=>{const bad=[],W=innerWidth,name=e=>e.id||e.className||e.tagName+' '+e.textContent.slice(0,20);if(document.documentElement.scrollWidth>W)bad.push('page '+document.documentElement.scrollWidth);const pr=document.querySelector('.paper').getBoundingClientRect();for(const e of document.querySelectorAll('.paper *, .looks *')){if(!e.offsetParent||e.closest('.gone,option'))continue;const r=e.getBoundingClientRect(),inside=e.closest('.paper')?pr:{left:0,right:W};if(r.right>inside.right+1||r.left<inside.left-3)bad.push('out '+name(e)+' '+Math.round(r.left)+'..'+Math.round(r.right));if(!e.firstElementChild&&!['SELECT','TEXTAREA'].includes(e.tagName)&&!e.matches('.qty,.price,.sum input[inputmode],[type=checkbox],[type=radio],[type=color],[type=date]')&&e.scrollWidth-e.clientWidth>1&&e.clientWidth)bad.push('cut '+name(e)+' '+(e.value??e.textContent).slice(0,30)+' '+e.scrollWidth+'/'+e.clientWidth)}for(const row of document.querySelectorAll('.sum, .head, .what, .dates, #lines li')){const k=[...row.children].filter(e=>e.offsetParent&&!e.matches('.x,.move,.tax,.oops'));for(const a of k)for(const c of k){if(a===c)continue;const x=a.getBoundingClientRect(),y=c.getBoundingClientRect();if(Math.min(x.right,y.right)-Math.max(x.left,y.left)>8&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>1)bad.push('over '+name(a)+' '+name(c))}}return [...new Set(bad)].slice(0,8).join('; ')})()`
+  for (const l of ['es', 'fr', 'de']) await part(`${l} on phones`, [million(l, { status: 'paid', got: '2500000', paidOn: '2026-09-30' })], async () => {
+    for (const [w, kind] of [[375, 'invoice'], [320, 'invoice'], [320, 'estimate'], [320, 'receipt']]) {
+      await p.js(`import('./db.mjs').then(db=>db.put(${JSON.stringify(million(l, { kind, status: kind === 'estimate' ? 'draft' : 'paid', got: kind === 'invoice' ? '20000000' : '', paidOn: '2026-09-30' }))}))`)
+      const m = await b.page(w, 800, { touch: true, scale: 2, awake: true }); await m.open(at); await m.until(ready); await m.js('document.fonts.ready.then(()=>1)'); await sleep(1000)
+      const bad = await m.js(cut); ok(`${l} ${kind} at ${w} px: nothing is cut off`, bad === '', bad); await m.close()
+    }
+  })
+  for (const l of ['es', 'de']) await part(`pictures of the ${l} sheet`, [usual(l)], async () => {
+    for (const [w, scale, touch] of [[1280, 1, false], [375, 2, true], [320, 2, true]]) {
+      const m = await b.page(w, 900, { touch, scale, awake: true }); await m.open(at); await m.until(ready); await m.js('document.fonts.ready.then(()=>1)'); await m.size(w, await m.js('document.documentElement.scrollHeight')); await sleep(1000)
+      if (w < 400) { const bad = await m.js(cut); ok(`${l} sheet with six lines at ${w} px: nothing is cut off`, bad === '', bad) }
+      const tall = await m.js(`[...document.querySelectorAll('#lines output')].filter(o=>o.getBoundingClientRect().height>50).map(o=>o.textContent).join()`); ok(`${l} sheet at ${w} px: each line amount is on one line`, tall === '', tall)
+      await m.shot(`${S}/sheet-${l}-${w}.jpg`); await m.close()
+    }
+  })
 }
